@@ -1,0 +1,1 @@
+{"name": "Expense Tracker", "short_name": "Expenses", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#16233F", "theme_color": "#16233F", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

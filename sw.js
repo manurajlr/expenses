@@ -1,7 +1,7 @@
 /* Lets the iPhone page open without internet. It keeps only the page's own files; your data never passes
    through here. The page itself: newest first, the kept copy when offline. The rest: the kept copy.
    Other pages of this address (the password vault) have their own. */
-const CACHE = 'expenses-page-0dd73eac5630', FILES = ['./', 'icon.png', 'manifest.json', 'pdf-6.5.438.min.mjs', 'pdf-worker-6.5.438.min.mjs'], PAGE = new URL('./', self.location).href;
+const CACHE = 'expenses-page-0c928687fbd8', FILES = ['./', 'icon.png', 'icon-192.png', 'manifest.json', 'pdf-6.5.438.min.mjs', 'pdf-worker-6.5.438.min.mjs'], PAGE = new URL('./', self.location).href;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache:'reload' })))).then(() => self.skipWaiting()));

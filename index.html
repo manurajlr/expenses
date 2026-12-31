@@ -302,6 +302,41 @@ const Core = (() => {
     pending.forEach((r, i) => { if (!(t.get(i) >= r.t)) left.set(i, r); });
     return left;
   }
+  /* What a book without a shared file starts with: the same as a new database (db.py), under the ids that sync.py
+     would give them, and older than any change. */
+  const START = { expense:['Food & dining', 'Groceries', 'Rent & home', 'Bills & recharge', 'Travel & fuel', 'Shopping', 'Health', 'Education', 'Entertainment', 'Family', 'EMI & loans', 'Other'],
+    income:['Salary', 'Business', 'Interest & dividends', 'Gifts', 'Refund', 'Other income'] };
+  const startRows = () => [].concat.apply([], ['expense', 'income'].map(type => START[type].map(n => ({ i:`c:${type}:${nameKey(n)}`, k:'category', name:n, type:type, t:1 }))))
+    .concat([['Cash', 'cash'], ['Bank account', 'savings']].map(a => ({ i:'a:' + nameKey(a[0]), k:'account', name:a[0], type:a[1], t:1 })));
+  /* Such a book meets the shared file -> Map of what to add to that. The two knew nothing of each other, so what is
+     there stays as it is: a thing that both have comes from there (only gaps in a person's details are filled), and
+     what was deleted here says nothing about there. The computer joins people who have two ids. */
+  function carry(own, shared, now) {
+    const there = new Map(shared.map(r => [r.i, r])), out = new Map(), used = new Set(), kb = new Set(), had = new Map(), listed = new Map();
+    const live = shared.filter(r => !r.x), isKb = r => r.k === 'list' || (r.k === 'entry' && (r.key || '').indexOf('kb') === 0);
+    const same = r => `${r.person}|${r.key.indexOf('kbopen|') === 0 ? 'kbopen|' + r.date : r.key}`, count = (k, n) => { had.set(k, (had.get(k) || 0) + n); return had.get(k); };
+    live.forEach(r => { if (r.k === 'entry' && r.key) count(same(r), 1); if (r.k === 'list') listed.set(r.person, r); });
+    const add = (r, old) => out.set(r.i, set(r, { t:old ? Math.max(now, old.t + 1) : r.t }));
+    own.forEach(r => {
+      const old = there.get(r.i);
+      if (r.x || r.k === 'category' || r.k === 'account') return;
+      if (r.k === 'entry' && r.key && count(same(r), -1) >= 0) return;              // from the same Khatabook file, though its id may differ
+      if (old && !old.x) {
+        const more = {};
+        if (r.k === 'person') ['phone', 'gender', 'note', 'photo'].forEach(f => { if (r[f] && !old[f]) more[f] = r[f]; });
+        if (Object.keys(more).length) add(set(old, more), old);
+        return;
+      }
+      if (old && old.into) return;                                                  // is somebody else there by now
+      if (r.k === 'list') { const l = listed.get(r.person); if (l && l.date >= r.date) return; if (l) out.set(l.i, { i:l.i, k:'list', t:Math.max(now, l.t + 1), x:1 }); }
+      add(r, old);
+      if (isKb(r)) kb.add(r.person);
+      [r.account, r.to_account, r.category].forEach(i => { if (i) used.add(i); });
+    });
+    own.forEach(r => { const old = there.get(r.i); if (used.has(r.i) && !r.x && (!old || old.x)) add(r, old); });
+    importReports(join(shared, out), [], now, kb).rows.forEach(r => out.set(r.i, r));       // old balances that two sets of files leave
+    return out;
+  }
   const get = (b, i) => { const r = i && b.by.get(i); return r && !r.x ? r : null; };
   const nameOf = (b, i) => { const r = get(b, i); return r ? r.name : ''; };
   const hidden = e => e.kind === 'opening' && !e.amount;
@@ -537,10 +572,11 @@ const Core = (() => {
   }
 
   /* ---------------------------------------------------------------- taking a report over (importer.py)
-     -> {rows: what changes, files: [{added, known, linked}], people: new ones, checks: [[fits, text]]} */
+     -> {rows: what changes, files: [{added, known, linked}], people: new ones, checks: [[fits, text]]}
+     also: ids of people whose old balance has to be worked out again */
   const same = (a, b) => { const keys = o => Object.keys(o).filter(k => k !== 't' && o[k] !== '' && o[k] != null);
     return a && !a.x && keys(a).length === keys(b).length && keys(b).every(k => a[k] === b[k]); };
-  function importReports(rows, reports, now) {
+  function importReports(rows, reports, now, also) {
     const all = new Map(rows.map(r => [r.i, r])), before = new Map(all), changed = new Map(), of = new Map(), made = [];
     const mine = pid => { if (!of.has(pid)) of.set(pid, new Set()); return of.get(pid); };
     const listed = new Map();                                   // the newest customer list's row for each person
@@ -652,6 +688,7 @@ const Core = (() => {
       openings(true);
     }
     listed.forEach((_, pid) => touched.add(pid));
+    if (also) also.forEach(pid => touched.add(pid));
     touched.forEach(rebalance);
 
     const checks = [];
@@ -666,7 +703,7 @@ const Core = (() => {
   }
 
   return { KINDS, TYPES, ACCOUNTS, tidy, nameKey, phone10, sha256, short, inr, inrShort, toPaise, MONTHS, addDays, addMonths, niceDate, monthName, monthEnd, dayNumber,
-    parseDate, ranges, index, join, stillPending, get, nameOf, signed, isExpense, isIncome, people, statement, accounts, totals, byCategory, find, holdings, summary,
+    parseDate, ranges, index, join, stillPending, startRows, carry, get, nameOf, signed, isExpense, isIncome, people, statement, accounts, totals, byCategory, find, holdings, summary,
     fdValue, rdValue, tableRows, parseReport, importReports };
 })();
 </script>
@@ -703,7 +740,7 @@ function segments(choices, value, onchange, scroll) {
 const fail = e => String(e && e.message || e);
 /* What it runs on. An iPad calls itself a Mac, but a Mac has no touch screen. */
 const UA = navigator.userAgent, DEVICE = /iPhone/.test(UA) ? 'iPhone' : /iPad/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(UA) ? 'phone' : 'computer';
-const PC = DEVICE === 'computer', IOS = DEVICE === 'iPhone' || DEVICE === 'iPad', APP = 'the Expense Tracker app on your PC or Mac';
+const PC = DEVICE === 'computer', IOS = DEVICE === 'iPhone' || DEVICE === 'iPad', APP = 'the Expense Tracker app on your PC or Mac', HERE = PC ? 'in this browser' : `on this ${DEVICE}`;
 const wide = matchMedia('(min-width:900px) and (min-height:500px)'), roomy = matchMedia('(min-width:1180px)');       // roomy: a table fits beside a list
 const clock = d => new Date(d).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }), moment = d => new Date(d).toLocaleString([], { dateStyle:'medium', timeStyle:'short' });
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -720,14 +757,15 @@ function toast(text, action, fn) {
 const te = new TextEncoder(), td = new TextDecoder();
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-async function makeKey(password, salt, iterations) {
+const newSalt = () => b64(crypto.getRandomValues(new Uint8Array(16)));
+async function makeKey(password, salt = newSalt(), iterations = 6e5) {
   const base = await crypto.subtle.importKey('raw', te.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
   return { salt, iterations, key:await crypto.subtle.deriveKey({ name:'PBKDF2', hash:'SHA-256', salt:unb64(salt), iterations }, base, { name:'AES-GCM', length:256 }, false, ['encrypt', 'decrypt']) };
 }
 const aad = k => te.encode(JSON.stringify(['etracker', 1, 'PBKDF2-SHA256', k.iterations, k.salt]));
-async function seal(k, data) {
+async function seal(k, data, own) {                   // own: a book without the shared file, see S.own
   const iv = crypto.getRandomValues(new Uint8Array(12)), body = await crypto.subtle.encrypt({ name:'AES-GCM', iv, additionalData:aad(k) }, k.key, te.encode(JSON.stringify(data)));
-  return JSON.stringify({ format:'etracker', version:1, kdf:'PBKDF2-SHA256', iterations:k.iterations, salt:k.salt, iv:b64(iv), data:b64(new Uint8Array(body)), saved:new Date().toISOString() });
+  return JSON.stringify({ format:'etracker', version:1, kdf:'PBKDF2-SHA256', iterations:k.iterations, salt:k.salt, iv:b64(iv), data:b64(new Uint8Array(body)), saved:new Date().toISOString(), own:own ? 1 : undefined });
 }
 const unseal = async (k, doc) => JSON.parse(td.decode(await crypto.subtle.decrypt({ name:'AES-GCM', iv:unb64(doc.iv), additionalData:aad(k) }, k.key, unb64(doc.data))));
 function parseDoc(text) {
@@ -757,8 +795,10 @@ const store = {
    file     the shared file as text, as last chosen
    pending  what was changed here and is not in that file yet: id -> row
    sent     which of them were saved to Drive: id -> time of the change
-   people, seen   what this device knew when the first of them was made; the app needs it to join them  */
-const S = { file:null, mine:null, count:0, person:null, k:null, base:[], owner:'', pending:new Map(), sent:{}, people:[], seen:0, last:{}, book:null, tab:'home', sub:[], touched:Date.now(), stay:false,
+   people, seen   what this device knew when the first of them was made; the app needs it to join them
+   own      0: with the shared file. Without one (1: no password, 2: with one) file holds what the book started with,
+            pending everything since, and sent what is in the last copy that was saved  */
+const S = { file:null, mine:null, own:0, count:0, person:null, k:null, base:[], owner:'', pending:new Map(), sent:{}, people:[], seen:0, last:{}, book:null, tab:'home', sub:[], touched:Date.now(), stay:false,
   f:{ people:{ q:'', show:'all', sort:'recent' }, list:{ search:'', kind:'', period:'all', from:null, to:null, sort:'new', category:'', account:'' }, chart:'' } };
 const LOCK_MS = 5 * 60000;
 const unsent = () => [...S.pending.values()].filter(r => S.sent[r.i] !== r.t).length;
@@ -766,11 +806,11 @@ const unsent = () => [...S.pending.values()].filter(r => S.sent[r.i] !== r.t).le
 /* What changes S and the storage runs one after the other: the folder is read in the background. */
 let line = Promise.resolve();
 const alone = fn => { const p = line.then(fn); line = p.catch(() => {}); return p; };
-async function persist() {
+async function persist(more) {
   if (!S.pending.size) { S.people = S.base.filter(r => r.k === 'person').map(r => r.i); S.seen = S.base.reduce((n, r) => Math.max(n, r.t), 0); }
   S.sent = Object.fromEntries(Object.entries(S.sent).filter(([i, t]) => S.pending.has(i) && S.pending.get(i).t === t));
   const mine = await seal(S.k, { rows:[...S.pending.values()], people:S.people, seen:S.seen, sent:S.sent, last:S.last });
-  await store.put({ file:S.file, mine, count:S.pending.size });
+  await store.put({ file:S.file, mine, count:S.pending.size, ...more });
   S.count = S.pending.size;
   S.mine = mine;                                   // the same text is what "Save to Drive" saves
 }
@@ -799,13 +839,10 @@ const folder = {
   dir:null, ready:false, stamp:'', mine:'', busy:false, again:false, at:0, problem:'', other:null, told:'', timer:0,
   async pick() {
     const d = await showDirectoryPicker({ id:'expenses', mode:'readwrite' });
-    let f; try { f = await d.getFileHandle(MAIN); } catch { throw Error(`There is no ${MAIN} in this folder. Choose the folder “Expense Tracker” in My Drive.`); }
-    const text = await (await f.getFile()).text();
-    parseDoc(text);
-    Object.assign(this, { dir:d, ready:true, stamp:'', mine:'', problem:'', other:null });
-    await store.put({ dir:d, myfile:null });
-    return text;
+    let f; try { f = await d.getFileHandle(MAIN); } catch { throw Error(`There is no ${MAIN} in this folder. Choose the folder “Expense Tracker” in My Drive.${S.file ? '' : ' Or start without a file.'}`); }
+    return [await (await f.getFile()).text(), d];
   },
+  async use(d) { Object.assign(this, { dir:d, ready:true, stamp:'', mine:'', problem:'', other:null }); await store.put({ dir:d, myfile:null }); },      // once its file is open
   async allow(ask) {                               // asking needs a click
     if (!this.dir) return false;
     const how = { mode:'readwrite' };
@@ -859,6 +896,7 @@ const folder = {
 };
 function statusText() {
   const n = S.pending.size;
+  if (S.own) return `Kept only ${HERE}`;
   if (!folder.ready) return S.file ? `File from ${moment(parseDoc(S.file).saved)}` : '';
   return unsent() ? 'Saving…' : n ? `${plural(n, 'change')} saved. ${n === 1 ? 'It waits' : 'They wait'} for the app.` : folder.at ? `Up to date, ${clock(folder.at)}` : 'Connected';
 }
@@ -868,58 +906,73 @@ function gate(...kids) { $('app').hidden = true; $('gate').hidden = false; $('ga
 function gateDone() { $('gate').hidden = true; $('gate').replaceChildren(); $('app').hidden = false; }
 function fileInput(fn, accept, multiple) { const f = h('input', { type:'file', hidden:true, accept, multiple }); f.onchange = () => { const list = [...f.files]; f.value = ''; if (list.length) fn(list); }; return f; }
 const chooser = (label, cls, onError) => { const f = fileInput(async ([x]) => { try { await take(await x.text()); } catch (e) { onError(fail(e)); } }); return [btn(label, cls, () => f.click()), f]; };
-const folderBtn = (label, cls, onError) => btn(label, cls, async () => { try { await take(await folder.pick()); } catch (e) { if (!e || e.name !== 'AbortError') onError(fail(e)); } });
+const folderBtn = (label, cls, onError) => btn(label, cls, async () => { try { await take(...await folder.pick()); } catch (e) { if (!e || e.name !== 'AbortError') onError(fail(e)); } });
 function gateOpen(msg) {
   const err = h('p', { className:'error', role:'alert' }, msg), tip = IOS && navigator.standalone === false, bad = x => { err.textContent = x; };
   const made = ' The Expense Tracker app for Windows or Mac makes this file (Settings, “Phone, browser and shared file”).';
   gate(h('h1', null, PC ? 'Your expenses, in your browser' : `Your expenses, on your ${DEVICE}`), tip ? [h('p', { className:'soft' }, 'First add this page to the Home Screen. It then opens like an app and keeps your data.'),
-      h('ol', null, h('li', null, 'Tap Share in Safari’s bar.'), h('li', null, 'Tap “Add to Home Screen”.'), h('li', null, 'Open Expenses from the Home Screen and choose the file there.'))]
-    : h('p', { className:'soft' }, canFolder ? 'Choose the folder “Expense Tracker” in your Google Drive. The page then always shows the latest entries, and saves yours there by itself.' + made
-      : { computer:`Choose ${MAIN} in the folder “Expense Tracker” of your Google Drive.`, phone:`Choose ${MAIN}: in the list of files open the menu ☰, then Drive, Expense Tracker.` }[DEVICE] + made || ''),
-    IOS && !tip && h('p', { className:'soft' }, `Choose ${MAIN}: Browse, Google Drive, Expense Tracker.` + made),
-    err, canFolder ? [folderBtn('Choose folder', 'primary wide', bad), h('div', { style:'text-align:center;margin-top:8px' }, chooser('Choose only the file', '', bad))] : chooser('Choose file', tip ? 'wide' : 'primary wide', bad));
+      h('ol', null, h('li', null, 'Tap Share in Safari’s bar.'), h('li', null, 'Tap “Add to Home Screen”.'), h('li', null, 'Open Expenses from the Home Screen and go on there.'))]
+    : h('p', { className:'soft' }, (canFolder ? 'Choose the folder “Expense Tracker” in your Google Drive. The page then always shows the latest entries, and saves yours there by itself.'
+      : PC ? `Choose ${MAIN} in the folder “Expense Tracker” of your Google Drive.` : IOS ? `Choose ${MAIN}: Browse, Google Drive, Expense Tracker.` : `Choose ${MAIN}: in the list of files open the menu ☰, then Drive, Expense Tracker.`) + made),
+    err, canFolder ? folderBtn('Choose folder', 'primary wide', bad) : chooser('Choose file', tip ? 'wide' : 'primary wide', bad), canFolder && [h('div', { style:'height:10px' }), chooser('Choose only the file', 'wide', bad)],
+    h('p', { className:'soft small', style:'margin:22px 0 10px' }, `No file yet? Start anyway. Your entries are then kept only ${HERE}, and you can connect the file later without losing any.`), btn('Start without a file', 'wide', () => tip
+      ? ask('Start here in Safari?', 'What you enter here does not move to the Home Screen, and Safari deletes it after seven days without a visit. It is better to add the page to the Home Screen first and start there.', 'Start here', () => startOwn(bad)) : startOwn(bad)));
 }
-async function take(text) {
+/* A book without the shared file. Nobody has to choose a password for it: a random key, kept beside it. */
+async function startOwn(onError) {
+  try { const k = await makeKey(newId(), newSalt(), 1e5); await enter(k, await seal(k, { rows:C.startRows() }, true), 1); S.touched = Date.now(); gateDone(); closeAll(); render(); }
+  catch (e) { Object.assign(S, { k:null, file:null, own:0, pending:new Map() }); onError(`It could not be kept here (${fail(e)}). In a private window nothing can be kept.`); }
+}
+/* dir: the folder that the file came from */
+async function take(text, dir) {
   const doc = parseDoc(text);
-  if (S.file) {
+  if (doc.own && S.file && !S.own) throw Error('That is a copy of entries that were kept without the shared file. It can be opened on a device that has nothing yet.');
+  if (S.file && !S.own) {
     const old = parseDoc(S.file);
     if (doc.saved < old.saved) throw Error(`This copy of the file is older than the one you have here. ${PC ? 'Check that Google Drive is running and up to date' : 'Open the Google Drive app once so that it catches up'}, then try again.`);
-    if (!S.k && !sameKey(old, doc) && S.count) return ask('This file has another password', `${plural(S.count, 'change')} made here ${S.count === 1 ? 'is' : 'are'} not in it yet. To keep ${S.count === 1 ? 'it' : 'them'}, cancel and unlock with the old password first. If you no longer know it, go on without ${S.count === 1 ? 'it' : 'them'}.`, 'Go on without', () => { S.mine = null; S.count = 0; gateUnlock(text); store.put({ mine:null, count:0 }).catch(() => {}); });
+    if (!S.k && !sameKey(old, doc) && S.count) return ask('This file has another password', `${plural(S.count, 'change')} made here ${S.count === 1 ? 'is' : 'are'} not in it yet. To keep ${S.count === 1 ? 'it' : 'them'}, cancel and unlock with the old password first. If you no longer know it, go on without ${S.count === 1 ? 'it' : 'them'}.`, 'Go on without', () => { S.mine = null; S.count = 0; gateUnlock(text, '', dir); store.put({ mine:null, count:0 }).catch(() => {}); });
   }
-  if (sameKey(S.k, doc)) { const n = S.pending.size; await enter(S.k, text); closeAll(); const left = S.pending.size;
-    toast(n > left ? `Up to date. ${plural(n - left, 'change')} from here ${n - left === 1 ? 'is' : 'are'} in the shared file now.` : 'Up to date'); folder.soon(); }
-  else gateUnlock(text);
+  if (sameKey(S.k, doc)) { const n = S.own ? 0 : S.pending.size; await enter(S.k, text); if (dir) await folder.use(dir); closeAll(); render(); const left = S.pending.size;
+    toast(n > left ? `Up to date. ${plural(n - left, 'change')} from here ${n - left === 1 ? 'is' : 'are'} in the shared file now.` : S.own ? 'Copy opened' : 'Up to date'); folder.soon(); }
+  else gateUnlock(text, '', dir);
 }
-const enter = (k, text) => alone(async () => {
-  let data; try { data = await unseal(k, parseDoc(text)); } catch { throw Error('That password is not right.'); }
-  let pending = S.pending;
+const enter = (k, text, own) => alone(async () => {
+  const from = parseDoc(text); let data; try { data = await unseal(k, from); } catch { throw Error('That password is not right.'); }
+  let pending = S.pending; const news = text !== S.file;
+  if (S.own && news && !S.k) throw Error('Unlock your entries first.');             // or they would be lost
   if (!S.k && S.mine) {                              // just unlocked: bring back what was changed here
     const doc = parseDoc(S.mine), mine = sameKey(k, doc) ? await unseal(k, doc) : { rows:[] };
     pending = new Map(mine.rows.map(r => [r.i, r])); S.sent = mine.sent || {}; S.people = mine.people || []; S.seen = mine.seen || 0; S.last = mine.last || {};
+  } else if (S.own && news) {                        // kept without the shared file until now, and here it is; or a copy from another time
+    pending = from.own ? new Map(S.rows.map(r => [r.i, r])) : C.carry(S.rows, data.rows, Date.now()); S.sent = {}; S.people = []; S.seen = 0;
   }
+  if (from.own && news && !own) S.last = { ...S.last, copied:Date.parse(from.saved) };
+  S.own = !from.own ? 0 : own || (news ? 2 : S.own);
   S.pending = C.stillPending(data.rows, pending); S.base = data.rows; S.owner = data.owner || ''; S.file = text; S.k = k;
-  await persist();
-  await store.put({ key:S.stay ? k : null });
+  if (S.own === 1) S.stay = true;                    // there is no password to ask for
+  await persist({ key:S.stay ? k : null, own:S.own || null });
   refresh();
 });
-function gateUnlock(text, note) {
-  const doc = parseDoc(text), a = h('input', { type:'password', autocomplete:'current-password', id:'pw', required:true }), err = h('p', { className:'error', role:'alert' }), go = h('button', { className:'btn primary wide' }, 'Unlock');
-  const stay = h('input', { type:'checkbox', checked:S.stay });
+function gateUnlock(text, note, dir) {
+  const doc = parseDoc(text), kept = S.own && text === S.file, joins = S.own && S.k && !kept, a = h('input', { type:'password', autocomplete:'current-password', id:'pw', required:true }), err = h('p', { className:'error', role:'alert' }), go = h('button', { className:'btn primary wide' }, 'Unlock');
+  const stay = h('input', { type:'checkbox', checked:S.stay && S.own !== 1 }), was = S.stay;
   const form = h('form', { onsubmit:async e => {
     e.preventDefault(); if (go.disabled) return; go.disabled = true; go.textContent = 'Unlocking…'; err.textContent = '';
     try {
       if (folder.dir && !folder.ready) await folder.allow(true).catch(() => {});           // while the click still counts
-      S.stay = stay.checked; await enter(await makeKey(a.value, doc.salt, doc.iterations), text);
+      S.stay = stay.checked; await enter(await makeKey(a.value, doc.salt, doc.iterations), text); if (dir) await folder.use(dir);
       S.touched = Date.now(); folder.other = null; gateDone(); closeAll(); render(); folder.sync();
-    } catch (x) { err.textContent = fail(x); go.disabled = false; go.textContent = 'Unlock'; a.select(); } } },
+    } catch (x) { S.stay = was; err.textContent = fail(x); go.disabled = false; go.textContent = 'Unlock'; a.select(); } } },
     h('input', { type:'text', autocomplete:'username', value:'Expense Tracker', tabIndex:-1, ariaHidden:'true', style:'position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0;pointer-events:none' }),
     field('Password', a), err, h('label', { className:'switch' }, stay, h('span', null, `Stay unlocked on this ${DEVICE}`, h('span', { className:'soft small', style:'display:block' }, PC ? 'Then anyone who can use this browser sees your entries.' : `Then anyone who can use the unlocked ${DEVICE} sees your entries.`))), go);
-  gate(h('h1', null, 'Unlock your expenses'), h('p', { className:'soft' }, note || `File from ${moment(doc.saved)}`), form,
-    h('div', { style:'text-align:center;margin-top:10px' }, text === S.file ? !folder.dir && chooser('Get the latest file', '', x => { err.textContent = x; }) : S.file && link('Back', () => S.k ? (gateDone(), render()) : gateUnlock(S.file))));
+  gate(h('h1', null, joins ? doc.own ? 'Open the copy' : 'Unlock the shared file' : 'Unlock your expenses'), h('p', { className:'soft' }, note || (kept ? `Your entries are kept only ${HERE}.` : `${doc.own ? 'Copy' : 'File'} from ${moment(doc.saved)}.`) + (joins ? ` ${doc.own ? '' : 'Its password was chosen in the app. '}What you entered here is added.` : '')), form,
+    h('div', { style:'text-align:center;margin-top:10px' }, kept ? link('Forgot the password?', () => startOver('Without the password nobody can open these entries, and it cannot be recovered.')) : text === S.file ? !folder.dir && chooser('Get the latest file', '', x => { err.textContent = x; }) : S.file && link('Back', () => S.k ? (gateDone(), render()) : gateUnlock(S.file))));
   if (matchMedia('(pointer:fine)').matches) a.focus();
 }
 function forget() { S.k = S.book = null; S.base = S.rows = []; S.pending = new Map(); closeAll(); $('main').replaceChildren(); $('head').replaceChildren(); $('nav').replaceChildren(); $('toast').classList.remove('on'); $('toast').replaceChildren(); if ($('ask').open) $('ask').close(); }
-function lock(note) { S.stay = false; store.put({ key:null }).catch(() => {}); forget(); gateUnlock(S.file, note); }
+const wipe = async () => { try { await store.put({ file:null, mine:null, key:null, own:null, count:0, dir:null, myfile:null }); } catch (e) { return toast(fail(e)); } location.reload(); };
+const startOver = why => ask('Delete everything and start over?', `${why} Everything you entered ${HERE} is deleted. Copies that you saved stay and can be opened with their password.`, 'Delete and start over', wipe);
+function lock(note) { if (S.own === 1) return; S.stay = false; store.put({ key:null }).catch(() => {}); forget(); gateUnlock(S.file, note); }
 /* One open page at a time: two would overwrite what the other one keeps. */
 function only(steal) {
   if (!navigator.locks) return Promise.resolve(true);
@@ -1064,6 +1117,7 @@ function showPerson(id) { if (!wide.matches) return openSub({ type:'person', id 
 const heading = (head, title, ...actions) => head.replaceChildren(S.sub.length ? iconBtn('back', 'Back', back) : '', h('h1', null, title), ...actions, S.sub.length || wide.matches ? '' : iconBtn('settings', 'Settings', openSettings));
 function banner() {
   const n = unsent(), box = (text, label, fn) => h('div', { id:'banner' }, h('span', { className:'grow' }, text), btn(label, '', fn));
+  if (S.own) return n >= 25 ? box(`${n} changes are only ${HERE}`, 'Save a copy', saveCopy) : null;
   if (folder.other) return box('The password of the shared file was changed.', 'Enter it', () => gateUnlock(folder.other));
   if (folder.dir && !folder.ready) return box('The browser needs your OK to use the Drive folder again.', 'Connect', () => folder.connect());
   if (folder.ready) return folder.problem ? box(folder.problem, 'Try again', () => folder.connect()) : null;
@@ -1195,11 +1249,17 @@ const SUBS = {
         btn(folder.ready ? 'Check now' : 'Connect', folder.ready ? 'wide' : 'primary wide', () => folder.connect()), gap(), btn('Stop using the folder', 'wide', () => folder.leave())]
       : [h('p', { className:'soft', style:'margin-bottom:12px' }, `You have the file from ${moment(doc.saved)}.`), err,
         canFolder && [h('p', { className:'soft', style:'margin-bottom:12px' }, 'This browser can use the Drive folder directly. Then nothing has to be chosen or saved by hand.'), folderBtn('Connect the folder', 'primary wide', bad), gap()], byHand];
-    return [h('div', { className:'cols even' }, h('div', null, card('Shared file', null, shared)), h('div', null,
+    const own = S.own && [card('Your entries', null, h('p', { className:'soft', style:'margin-bottom:12px' }, `They are kept only ${HERE}, and are gone if ${!IOS ? 'the data of this browser is cleared' : navigator.standalone === false ? 'you do not open the page in Safari for seven days' : 'you delete the page from the Home Screen'}. Save a copy now and then, for example in Google Drive.`), btn('Save a copy', 'wide' + (n ? ' primary' : ''), saveCopy),
+        h('p', { className:'small soft', style:'margin-top:12px' }, (S.last.copied ? `Last copy: ${moment(S.last.copied)}${n ? `, ${plural(n, 'change')} since then` : ''}.` : 'No copy yet.') + ' To open one on another device, choose it there as the file.')),
+      card('Use it with the app', null, h('p', { className:'soft', style:'margin-bottom:12px' }, `With the shared file of ${APP}, all your devices show the same entries. What you entered here is added to it, and nothing that is in it changes.`), err,
+        canFolder ? [folderBtn('Choose folder', 'wide', bad), gap(), chooser('Choose only the file', 'wide', bad)] : chooser('Choose file', 'wide', bad))];
+    const locks = S.own === 1 ? [h('p', { className:'soft', style:'margin-bottom:12px' }, PC ? 'Anyone who can use this browser sees your entries.' : `Anyone who can use the unlocked ${DEVICE} sees your entries.`), btn('Lock with a password', 'wide', () => openPassword('Lock with a password', 'It is asked after five minutes without use and when the page was closed.', async () => {
+        S.stay = false; await store.put({ key:null }); render(); toast('It asks for the password from now on'); }))]
+      : [h('label', { className:'switch', style:'margin-top:6px' }, stay, h('span', null, 'Stay unlocked', h('span', { className:'soft small', style:'display:block' }, 'Otherwise it locks after five minutes without use and when it is closed.'))), btn('Lock now', 'wide', () => lock())];
+    return [h('div', { className:'cols even' }, h('div', null, own || card('Shared file', null, shared)), h('div', null,
       card('Khatabook', null, h('p', { className:'soft', style:'margin-bottom:12px' }, KB_HOW + ' Only what is new is added.'), btn('Import Khatabook PDFs', 'wide', openImport, 'import')),
       card(`This ${DEVICE}`, null, installer && [h('p', { className:'soft', style:'margin-bottom:12px' }, 'As an app, it has its own window and icon.'), btn('Install as an app', 'wide', async () => { const p = installer; installer = null; await p.prompt(); render(); }), gap()],
-        h('label', { className:'switch', style:'margin-top:6px' }, stay, h('span', null, 'Stay unlocked', h('span', { className:'soft small', style:'display:block' }, 'Otherwise it locks after five minutes without use and when it is closed.'))),
-        btn('Lock now', 'wide', () => lock()), gap(), btn(`Remove everything from this ${PC ? 'browser' : DEVICE}`, 'wide danger', () => ask(`Remove everything from this ${PC ? 'browser' : DEVICE}?`, (S.pending.size ? `${plural(S.pending.size, 'change')} made here ${S.pending.size === 1 ? 'is' : 'are'} not in the shared file yet${n ? ' and will be lost' : ''}. ` : '') + 'The files in Google Drive stay.', 'Remove', async () => { try { await store.put({ file:null, mine:null, key:null, count:0, dir:null, myfile:null }); } catch (e) { return toast(fail(e)); } location.reload(); })))))];
+        locks, gap(), btn(`Remove everything from this ${PC ? 'browser' : DEVICE}`, 'wide danger', () => S.own ? startOver('') : ask(`Remove everything from this ${PC ? 'browser' : DEVICE}?`, (S.pending.size ? `${plural(S.pending.size, 'change')} made here ${S.pending.size === 1 ? 'is' : 'are'} not in the shared file yet${n ? ' and will be lost' : ''}. ` : '') + 'The files in Google Drive stay.', 'Remove', wipe)))))];
   },
 };
 
@@ -1295,7 +1355,7 @@ function openPerson(p, name, then) {
       try { await commit(rows); dirty = false; if (then) then(id); else backThen(() => toast(`${nm} saved`)); } catch (x) { err.textContent = fail(x); save.disabled = false; }
     } }, face, field('Name', f.name), field('Mobile number', f.phone), h('div', { className:'two' }, field('Gender', f.gender), field('Note', f.note)), h('div', { className:'two' }, field('Old balance (if any)', f.opening), field('Who owes it', f.side)), err, save,
     p && h('div', { style:'margin-top:10px' }, btn('Delete', 'wide danger', () => { const es = b.entry.filter(e => e.person === p.i), n = es.filter(e => e.kind !== 'opening' || e.amount).length;
-      ask(`Delete ${p.name}?`, n ? `All ${plural(n, 'entry', 'entries')} with them are deleted too, on every device.` : '', 'Delete', async () => { try { const more = [...b.period, ...S.rows.filter(r => r.k === 'list' && !r.x)].filter(r => r.person === p.i);
+      ask(`Delete ${p.name}?`, n ? `All ${plural(n, 'entry', 'entries')} with them are deleted too${S.own ? '' : ', on every device'}.` : '', 'Delete', async () => { try { const more = [...b.period, ...S.rows.filter(r => r.k === 'list' && !r.x)].filter(r => r.person === p.i);
         await commit([...es, ...more, p].map(gone), `${p.name} deleted`, true); dirty = false; closeAll(); } catch (x) { err.textContent = fail(x); } }); }))));
 }
 
@@ -1351,17 +1411,51 @@ function openImport() {
   openSheet('Import from Khatabook', h('p', { className:'soft', style:'margin-bottom:14px' }, KB_HOW + ' Several files at once are fine.'), btn('Choose PDF files', 'primary wide', () => pick.click(), 'import'), pick, h('div', { style:'height:16px' }), out);
 }
 
-/* ============================================================ to Drive, by hand */
-async function toDrive() {
-  if (!S.pending.size) return toast('Nothing to save: the shared file has all of it');
-  const name = changesName(), file = new File([S.mine], name, { type:'text/plain' }), rows = [...S.pending.values()], adds = `${APP[0].toUpperCase() + APP.slice(1)} adds the changes while it is open.`;
-  const done = async text => { await alone(async () => { S.sent = Object.fromEntries(rows.map(r => [r.i, r.t])); await persist(); }).catch(e => toast(fail(e))); render(); toast(text); };
+/* ============================================================ without the shared file: a password, and copies */
+function openPassword(title, text, then) {
+  const a = h('input', { type:'password', autocomplete:'new-password' }), b = h('input', { type:'password', autocomplete:'new-password' }), err = h('p', { className:'error', role:'alert' }), save = h('button', { className:'btn primary wide' }, 'Set the password');
+  openSheet(title, h('form', { noValidate:true, onsubmit:async e => {
+      e.preventDefault(); err.textContent = '';
+      if (a.value.length < 10 || new Set(a.value).size < 5) { err.textContent = a.value.length < 10 ? 'Use at least 10 characters. Three or four random words work well.' : 'That is too easy to guess. Use more different characters.'; return a.focus(); }
+      if (a.value !== b.value) { err.textContent = 'The two are not the same.'; return b.focus(); }
+      save.disabled = true;
+      try {
+        const k = await makeKey(a.value);
+        await alone(async () => { const was = [S.k, S.file, S.own], file = await seal(k, { rows:S.base }, true); [S.k, S.file, S.own] = [k, file, 2];
+          try { await persist({ key:S.stay ? k : null, own:2 }); } catch (x) { [S.k, S.file, S.own] = was; throw x; } });
+        dirty = false; back(); render(); await then();
+      } catch (x) { err.textContent = fail(x); save.disabled = false; } } },
+    h('p', { className:'soft', style:'margin-bottom:14px' }, text + ' Keep it somewhere safe: without it nobody can open your entries, and it cannot be recovered.'),
+    h('input', { type:'text', autocomplete:'username', value:'Expense Tracker', tabIndex:-1, ariaHidden:'true', style:'position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0;pointer-events:none' }),
+    field('Password', a), field('Once more', b), err, save));
+}
+async function saveCopy() {
+  if (S.own === 1) return openPassword('A password for your copies', 'A copy can be opened only with this password, so it is safe in Google Drive too.', () => ask('The password is set', 'Save the first copy now?', 'Save a copy', saveCopy, false));
+  const rows = [...S.pending.values()], name = `Expense Tracker copy ${today()}.txt`;
+  try {
+    const how = await give(name, await seal(S.k, { rows:S.rows }, true)); if (!how) return;
+    await alone(async () => { S.sent = Object.fromEntries(rows.map(r => [r.i, r.t])); S.last = { ...S.last, copied:Date.now() }; await persist(); });
+    render(); toast(how === 'shared' ? 'Copy saved' : `${name} is in your downloads`);
+  } catch (e) { toast(fail(e)); }
+}
+
+/* ============================================================ files that go out by hand */
+/* -> 'shared', 'downloaded', or nothing if it was called off */
+async function give(name, text) {
+  const file = new File([text], name, { type:'text/plain' });
   if (navigator.canShare && navigator.canShare({ files:[file] }) && !PC) {
-    try { await navigator.share({ files:[file] }); } catch (e) { if (e && e.name === 'AbortError') return; return toast(`It could not be saved (${fail(e)}).`); }
-    return ask('Is it in the Expense Tracker folder?', `It has to be in the Google Drive folder that also holds ${MAIN}. ${adds}`, 'Yes, saved there', () => done('Saved. The app adds it.'), false);
+    try { await navigator.share({ files:[file] }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return; throw Error(`It could not be saved (${fail(e)}).`); }
   }
   const a = h('a', { href:URL.createObjectURL(file), download:name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  ask('Put the file in the Expense Tracker folder', `${name} was downloaded. Move it to the Google Drive folder that also holds ${MAIN}. ${adds}`, 'Done', () => done('The app adds it.'), false);
+  return 'downloaded';
+}
+async function toDrive() {
+  if (!S.pending.size) return toast('Nothing to save: the shared file has all of it');
+  const name = changesName(), rows = [...S.pending.values()], adds = `${APP[0].toUpperCase() + APP.slice(1)} adds the changes while it is open.`;
+  const done = async text => { await alone(async () => { S.sent = Object.fromEntries(rows.map(r => [r.i, r.t])); await persist(); }).catch(e => toast(fail(e))); render(); toast(text); };
+  let how; try { how = await give(name, S.mine); } catch (e) { return toast(fail(e)); }
+  if (how === 'shared') ask('Is it in the Expense Tracker folder?', `It has to be in the Google Drive folder that also holds ${MAIN}. ${adds}`, 'Yes, saved there', () => done('Saved. The app adds it.'), false);
+  if (how === 'downloaded') ask('Put the file in the Expense Tracker folder', `${name} was downloaded. Move it to the Google Drive folder that also holds ${MAIN}. ${adds}`, 'Done', () => done('The app adds it.'), false);
 }
 
 /* ============================================================ start */
@@ -1378,12 +1472,14 @@ async function begin(steal) {
   let free = await only(steal);
   for (let i = 0; !free && i < 5; i++) { await new Promise(ok => setTimeout(ok, 200)); free = await only(); }     // the page that was just reloaded lets go
   if (!free) return elsewhere();
-  let key;
-  try { S.file = await store.get('file') || null; S.mine = await store.get('mine') || null; key = await store.get('key'); S.count = await store.get('count') ?? (S.mine ? 1 : 0); folder.dir = canFolder && await store.get('dir') || null; folder.mine = await store.get('myfile') || ''; }
+  let key, why = '';
+  try { S.file = await store.get('file') || null; S.own = await store.get('own') || 0; S.mine = await store.get('mine') || null; key = await store.get('key'); S.count = await store.get('count') ?? (S.mine ? 1 : 0); folder.dir = canFolder && await store.get('dir') || null; folder.mine = await store.get('myfile') || ''; }
   catch (e) { return gateOpen(`This browser’s storage could not be opened (${fail(e)}). In a private window nothing can be kept.`); }
   if (folder.dir) await folder.allow(false).catch(() => {});
   if (!S.file) return gateOpen();
-  if (key && sameKey(key, parseDoc(S.file))) { S.stay = true; try { await enter(key, S.file); S.touched = Date.now(); gateDone(); render(); return folder.sync(); } catch { S.k = null; S.stay = false; } }
+  if (key && sameKey(key, parseDoc(S.file))) { S.stay = true; try { await enter(key, S.file); S.touched = Date.now(); gateDone(); render(); return folder.sync(); } catch (e) { S.k = null; S.stay = false; why = fail(e); } }
+  if (S.own === 1) return gate(h('h1', null, 'Your entries did not open'), h('p', { className:'soft' }, `They are still ${HERE}. Close the page completely and open it again.${why && ` (${why})`}`), btn('Try again', 'primary wide', () => location.reload()),
+    h('div', { style:'text-align:center;margin-top:10px' }, link('Delete everything and start over', () => startOver(''))));
   gateUnlock(S.file);
 }
 history.replaceState({ n:0 }, '');

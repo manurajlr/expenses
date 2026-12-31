@@ -19,14 +19,14 @@
 :root{
   --bg:#F3F4F7; --surface:#fff; --raised:#E9ECF2; --border:#E2E5EB; --field:#CDD2DC; --ink:#141B2D; --soft:#586174; --faint:#6E778B;
   --primary:#16233F; --on-primary:#fff; --hero:#16233F; --hero-soft:#B9C3D8; --accent:#F2A51A; --good:#0A7338; --good-bg:#E5F4EB; --bad:#BE2F39; --bad-bg:#FBEAEB;
-  --warn:#875600; --warn-bg:#FFF3D9; --info:#1F62B4; --grid:#E7E7E7; --axis:#C2C2C2; --shade:rgb(20 27 45/.42);
+  --warn:#875600; --warn-bg:#FFF3D9; --info:#1F62B4; --hover:#F1F3F8; --side:#121C33; --side-ink:#B9C3D8; --side-sel:#24345A; --grid:#E7E7E7; --axis:#C2C2C2; --shade:rgb(20 27 45/.42);
   --s0:#257de0; --s1:#f47230; --s2:#00b894; --s3:#f2a600; --s4:#ee7fac; --s5:#008a17; --s6:#6a4ce2;
   --bar:calc(62px + env(safe-area-inset-bottom)); color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
   --bg:#0E0E10; --surface:#191919; --raised:#2A2A2D; --border:#2D2D30; --field:#46464B; --ink:#EFEFEF; --soft:#ABABB0; --faint:#919198;
   --primary:#F2A51A; --on-primary:#1D1400; --hero:#17233D; --hero-soft:#A7B1C6; --good:#53C586; --good-bg:#17301F; --bad:#F27A80; --bad-bg:#391B1E;
-  --warn:#F5BE55; --warn-bg:#362A10; --info:#6AABF1; --grid:#303030; --axis:#474747; --shade:rgb(0 0 0/.6);
+  --warn:#F5BE55; --warn-bg:#362A10; --info:#6AABF1; --hover:#222224; --side:#0A1020; --side-ink:#A7B1C6; --side-sel:#1D2A48; --grid:#303030; --axis:#474747; --shade:rgb(0 0 0/.6);
   --s0:#338ced; --s1:#e76624; --s2:#00a888; --s3:#d28e05; --s4:#e24d8b; --s5:#0aac23; --s6:#9887ef; color-scheme:dark;
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -81,7 +81,7 @@ nav .add svg{width:26px;height:26px;stroke-width:2.4}
 .hero dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:14px 0 0;padding-top:12px;border-top:1px solid rgb(255 255 255/.16)}
 .hero dt{font-size:13px;color:var(--hero-soft)} .hero dd{margin:0;font-weight:600}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
-.tiles .card{margin:0;padding:12px 14px;text-align:left;width:100%;display:block}
+.tiles .card{margin:0;padding:12px 14px;text-align:left;width:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start}
 .tiles b{display:block;font-size:20px;line-height:1.3}
 #banner{display:flex;align-items:center;gap:12px;background:var(--warn-bg);color:var(--warn);border-radius:14px;padding:10px 10px 10px 14px;margin-bottom:12px;font-size:15px}
 #banner .btn{min-height:40px;padding:6px 12px;background:var(--warn);color:var(--warn-bg);border:0;flex:none}
@@ -131,13 +131,36 @@ dialog .body{padding:6px 18px calc(20px + env(safe-area-inset-bottom))}
 .bars{display:grid;grid-template-columns:minmax(70px,36%) 1fr auto;gap:9px 10px;align-items:center;font-size:15px} .bars i{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--s0);min-width:2px}
 .split{display:flex;gap:2px;height:12px;margin:8px 0 12px} .split i{display:block;border-radius:4px;min-width:4px}
 .keys{list-style:none;font-size:15px} .keys li{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
-@media (min-width:700px){dialog{margin:auto;border-radius:20px}}
+@media (min-width:700px){dialog{margin:auto;border-radius:20px;max-width:540px}}
+@media (hover:hover){.items button.it:hover{background:var(--hover);box-shadow:-8px 0 0 var(--hover),8px 0 0 var(--hover)} .btn:hover{background:var(--raised)} .btn.primary:hover{background:var(--primary);opacity:.9} .btn.gave:hover{background:var(--bad-bg);border-color:var(--bad)} .btn.got:hover{background:var(--good-bg);border-color:var(--good)} .icon:hover{background:var(--raised)} .chart g:hover .hit{fill:var(--hover)} button.card:hover{border-color:var(--field)}}
+.t{width:100%;border-collapse:collapse;font-size:15px} .t th{position:sticky;top:0;background:var(--surface);text-align:left;font-size:13px;font-weight:600;color:var(--soft);padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+.t th button{font-weight:600;min-height:28px} .t td{padding:11px 10px;border-bottom:1px solid var(--border);vertical-align:top} .t tr:last-child td{border-bottom:0} .t tbody tr{cursor:pointer} .t tbody tr:hover{background:var(--hover)} .t tr:focus-visible{outline-offset:-2px}
+.t .n{text-align:right;white-space:nowrap} .t .d{white-space:nowrap} .t td.b{font-weight:600}
+@media (min-width:640px) and (max-width:899px){main{max-width:760px} .tiles{grid-template-columns:repeat(4,1fr)}}
+/* a computer, or a tablet held sideways; the script asks the same question (wide) */
+@media (min-width:900px) and (min-height:500px){
+  #app{display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100dvh}
+  nav{position:sticky;inset:0 auto auto;grid-row:1/3;height:100dvh;overflow-y:auto;display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:18px 14px 14px;background:var(--side);border:0;color:var(--side-ink)}
+  nav .logo{display:flex;align-items:center;gap:10px;color:#fff;font-weight:600;font-size:16px;margin:0 4px 16px} nav .logo img{width:36px;height:36px;border-radius:9px}
+  nav button{display:flex;align-items:center;justify-content:flex-start;gap:11px;font-size:15px;color:var(--side-ink);min-height:42px;padding:8px 12px;border-radius:9px} nav button svg.i{width:20px;height:20px}
+  nav button:hover,nav button[aria-current=page]{background:var(--side-sel);color:#fff} nav button[aria-current=page] svg{stroke:var(--accent);stroke-width:1.9}
+  nav .add,nav .add:hover{width:auto;height:auto;min-height:44px;margin:0 0 12px;justify-self:auto;justify-content:center;border:0;border-radius:10px;background:var(--accent);color:#1D1400;font-weight:700} nav .add svg.i{width:20px;height:20px} nav .add:hover{filter:brightness(1.06)}
+  nav #status{font-size:13px;padding:10px 12px 0;color:var(--side-ink)}
+  header,header.sub{grid-column:2;padding:18px 28px 8px;min-height:72px;gap:10px} header h1,header.sub h1{font-size:25px}
+  main{grid-column:2;width:100%;max-width:1240px;margin:0;padding:4px 28px 40px}
+  .tiles{grid-template-columns:repeat(4,1fr)} .hero{display:flex;align-items:center;justify-content:space-between;gap:30px} .hero dl{margin:0;padding:0;border:0;min-width:340px}
+  .cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 14px;align-items:start} .cols.even{grid-template-columns:repeat(2,minmax(0,1fr))} .cols>:only-child{grid-column:1/-1} .cols>.side{grid-column:2;grid-row:1}
+  .panes{display:grid;grid-template-columns:minmax(290px,350px) minmax(0,1fr);gap:16px;align-items:start}
+  .panes .left{position:sticky;top:80px} .panes .left .card{max-height:calc(100dvh - 280px);min-height:180px;overflow-y:auto;margin:0;padding:4px 14px} .panes .it[aria-current=true]{background:var(--hover);box-shadow:-8px 0 0 var(--hover),8px 0 0 var(--hover)}
+  .filters.line{grid-template-columns:minmax(200px,1.6fr) repeat(4,minmax(120px,1fr))} .filters.line .dates{grid-column:1/-1;max-width:420px} .filters.line .dates .f{margin:4px 0 0}
+  #toast{bottom:26px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div id="gate"><div><h1>Expense Tracker</h1><p>If this message stays, the page could not start. Open it in Safari on the iPhone.</p></div></div>
-<div id="app" hidden><header id="head"></header><main id="main"></main><nav id="nav" aria-label="Pages"></nav></div>
+<div id="gate"><div><h1>Expense Tracker</h1><p>If this message stays, the page could not start. Open it in an up-to-date browser.</p></div></div>
+<div id="app" hidden><nav id="nav" aria-label="Pages"></nav><header id="head"></header><main id="main"></main></div>
 <dialog id="sheet"></dialog><dialog id="ask"></dialog><div id="toast" role="status"></div>
 
 <script>
@@ -654,7 +677,7 @@ const C = Core, $ = id => document.getElementById(id);
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) if (v != null && v !== false) k in el && k !== 'list' && k !== 'style' ? el[k] = v : el.setAttribute(k, v === true ? '' : v);
-  el.append(...kids.flat(3).filter(x => x != null && x !== false && x !== ''));
+  el.append(...kids.flat(9).filter(x => x != null && x !== false && x !== ''));
   return el;
 }
 const ICONS = { home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', people:'<circle cx="9" cy="8" r="3.6"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.700a3.500 3.500 0 0 1 0 6.600M18 14.400c2.200.8 3.500 2.800 3.500 5.600"/>',
@@ -678,6 +701,11 @@ function segments(choices, value, onchange, scroll) {
   put(value); return box;
 }
 const fail = e => String(e && e.message || e);
+/* What it runs on. An iPad calls itself a Mac, but a Mac has no touch screen. */
+const UA = navigator.userAgent, DEVICE = /iPhone/.test(UA) ? 'iPhone' : /iPad/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(UA) ? 'phone' : 'computer';
+const PC = DEVICE === 'computer', IOS = DEVICE === 'iPhone' || DEVICE === 'iPad', APP = 'the Expense Tracker app on your PC or Mac';
+const wide = matchMedia('(min-width:900px) and (min-height:500px)'), roomy = matchMedia('(min-width:1180px)');       // roomy: a table fits beside a list
+const clock = d => new Date(d).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }), moment = d => new Date(d).toLocaleString([], { dateStyle:'medium', timeStyle:'short' });
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const newId = () => [...crypto.getRandomValues(new Uint8Array(10))].map(b => b.toString(16).padStart(2, '0')).join('');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
@@ -712,7 +740,7 @@ function parseDoc(text) {
 }
 const sameKey = (k, d) => !!k && k.salt === d.salt && k.iterations === d.iterations;
 
-/* ============================================================ kept on this iPhone: all of it encrypted */
+/* ============================================================ kept on this device: all of it encrypted */
 const store = {
   db:null,
   open() { return this.db ||= new Promise((ok, no) => { const r = indexedDB.open('expense-tracker', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => no(r.error);
@@ -729,57 +757,140 @@ const store = {
    file     the shared file as text, as last chosen
    pending  what was changed here and is not in that file yet: id -> row
    sent     which of them were saved to Drive: id -> time of the change
-   people, seen   what the phone knew when the first of them was made; the computer needs it to join them  */
-const S = { file:null, mine:null, k:null, base:[], owner:'', pending:new Map(), sent:{}, people:[], seen:0, last:{}, book:null, tab:'home', sub:[], touched:Date.now(), stay:false,
+   people, seen   what this device knew when the first of them was made; the app needs it to join them  */
+const S = { file:null, mine:null, count:0, person:null, k:null, base:[], owner:'', pending:new Map(), sent:{}, people:[], seen:0, last:{}, book:null, tab:'home', sub:[], touched:Date.now(), stay:false,
   f:{ people:{ q:'', show:'all', sort:'recent' }, list:{ search:'', kind:'', period:'all', from:null, to:null, sort:'new', category:'', account:'' }, chart:'' } };
 const LOCK_MS = 5 * 60000;
 const unsent = () => [...S.pending.values()].filter(r => S.sent[r.i] !== r.t).length;
 
+/* What changes S and the storage runs one after the other: the folder is read in the background. */
+let line = Promise.resolve();
+const alone = fn => { const p = line.then(fn); line = p.catch(() => {}); return p; };
 async function persist() {
   if (!S.pending.size) { S.people = S.base.filter(r => r.k === 'person').map(r => r.i); S.seen = S.base.reduce((n, r) => Math.max(n, r.t), 0); }
   S.sent = Object.fromEntries(Object.entries(S.sent).filter(([i, t]) => S.pending.has(i) && S.pending.get(i).t === t));
   const mine = await seal(S.k, { rows:[...S.pending.values()], people:S.people, seen:S.seen, sent:S.sent, last:S.last });
-  await store.put({ file:S.file, mine });
+  await store.put({ file:S.file, mine, count:S.pending.size });
+  S.count = S.pending.size;
   S.mine = mine;                                   // the same text is what "Save to Drive" saves
 }
 function refresh() { S.rows = C.join(S.base, S.pending); S.book = C.index(S.rows); render(); }
 const clean = r => Object.fromEntries(Object.entries(r).filter(([k, v]) => v != null && v !== '' && !(v === 0 && (k === 'archived' || k === 'closed'))));
 const gone = r => ({ i:r.i, k:r.k, x:1, ...(r.k === 'person' ? { name:r.name, phone:r.phone || '' } : {}) });
-/* Everything that is changed here goes through this: kept on the phone first, then shown. */
-async function commit(rows, text, undo) {
+/* Everything that is changed here goes through this: kept on the device first, then shown. */
+const commit = (rows, text, undo) => alone(() => change(rows, text, undo)).then(() => folder.soon());
+async function change(rows, text, undo) {
   const before = S.pending, sent = S.sent, now = Date.now(), next = new Map(before);
   rows.forEach(r => { const old = S.book.by.get(r.i); next.set(r.i, { ...clean(r), t:Math.max(now, old ? old.t + 1 : 0) }); });
   S.pending = next;
-  try { await persist(); } catch (e) { S.pending = before; S.sent = sent; throw Error(`The iPhone could not keep this change (${fail(e)}).`); }
+  try { await persist(); } catch (e) { S.pending = before; S.sent = sent; throw Error(`This change could not be kept (${fail(e)}).`); }
   refresh();
-  if (text) toast(text, undo && 'Undo', async () => { if (S.pending !== next || S.sent !== sentNow) return toast('Too late to undo this here');
-    S.pending = before; S.sent = sent; try { await persist(); refresh(); toast('Undone'); } catch (e) { toast(fail(e)); } });
+  if (text) toast(text, undo && 'Undo', () => alone(async () => { if (S.pending !== next || S.sent !== sentNow) return toast('Too late to undo this here');
+    S.pending = before; S.sent = sent; try { await persist(); refresh(); toast('Undone'); } catch (e) { toast(fail(e)); } }));
   const sentNow = S.sent;
+}
+
+/* ============================================================ the Drive folder itself (Chrome and Edge on a computer)
+   The browser lets the page read and write in one folder that the user chooses. Then the shared file is read
+   when it changes, and what is changed here goes there as a file of its own, as from a phone. */
+const canFolder = PC && 'showDirectoryPicker' in window, MAIN = 'expenses.vault';
+const changesName = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `phone-changes-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.vault.txt`; };
+const folder = {
+  dir:null, ready:false, stamp:'', mine:'', busy:false, again:false, at:0, problem:'', other:null, told:'', timer:0,
+  async pick() {
+    const d = await showDirectoryPicker({ id:'expenses', mode:'readwrite' });
+    let f; try { f = await d.getFileHandle(MAIN); } catch { throw Error(`There is no ${MAIN} in this folder. Choose the folder “Expense Tracker” in My Drive.`); }
+    const text = await (await f.getFile()).text();
+    parseDoc(text);
+    Object.assign(this, { dir:d, ready:true, stamp:'', mine:'', problem:'', other:null });
+    await store.put({ dir:d, myfile:null });
+    return text;
+  },
+  async allow(ask) {                               // asking needs a click
+    if (!this.dir) return false;
+    const how = { mode:'readwrite' };
+    let is = await this.dir.queryPermission(how);
+    if (is !== 'granted' && ask) is = await this.dir.requestPermission(how);
+    return this.ready = is === 'granted';
+  },
+  async connect() { try { if (await this.allow(true)) { this.stamp = ''; await this.sync(); } this.tell(); toast(this.ready ? this.problem || 'Up to date' : 'The browser did not allow it'); } catch (e) { toast(fail(e)); } },
+  async leave() { Object.assign(this, { dir:null, ready:false, mine:'', problem:'', other:null }); await store.put({ dir:null, myfile:null }).catch(() => {}); render(); },
+  soon() { clearTimeout(this.timer); if (this.ready) this.timer = setTimeout(() => this.sync(), 250); },
+  async sync() {
+    if (!this.ready || !S.k || this.other) return;
+    if (this.busy) { this.again = true; return; }
+    this.busy = true;
+    try {
+      const f = await (await this.dir.getFileHandle(MAIN)).getFile(), stamp = `${f.lastModified}/${f.size}`;
+      if (stamp !== this.stamp) { const text = await f.text(); if (text !== S.file) await this.news(text); this.stamp = stamp; }
+      // Taken away without being in the shared file, by whatever accident: save it once more.
+      if (this.mine && S.pending.size && !unsent() && !await this.has(this.mine)) S.sent = {};
+      if (unsent()) await this.save();
+      this.problem = ''; this.at = Date.now();
+    } catch (e) {
+      if (e && e.name === 'NotAllowedError') this.ready = false;
+      if (e && e.name === 'NotReadableError' && !this.again) { this.busy = false; this.stamp = ''; setTimeout(() => this.sync(), 1500); return; }      // just being replaced
+      this.problem = e && e.name === 'NotFoundError' ? `${MAIN} cannot be found in the folder. Is Google Drive running?` : `The folder could not be used (${fail(e)}).`;
+    }
+    this.busy = false; this.tell();
+    if (this.again) { this.again = false; this.soon(); }
+  },
+  async news(text) {
+    const doc = parseDoc(text);
+    if (doc.saved < parseDoc(S.file).saved) return;
+    if (!sameKey(S.k, doc)) { this.other = text; return; }
+    await enter(S.k, text);
+  },
+  async has(name) { try { await this.dir.getFileHandle(name); return true; } catch { return false; } },
+  async save() {
+    const [rows, text] = await alone(() => [[...S.pending.values()], S.mine]), old = this.mine;
+    let name = changesName(); if (name === old) name = name.replace('.vault', '-2.vault');
+    const w = await (await this.dir.getFileHandle(name, { create:true })).createWritable();
+    await w.write(text); await w.close();
+    this.mine = name; await store.put({ myfile:name });
+    if (old) await this.dir.removeEntry(old).catch(() => {});             // the new one holds all of it
+    await alone(async () => { S.sent = Object.fromEntries(rows.map(r => [r.i, r.t])); await persist(); });
+  },
+  tell() {
+    const now = JSON.stringify([this.ready, this.problem, !!this.other]);
+    if (now !== this.told) { this.told = now; if (S.k && !$('gate').children.length) render(); }
+    if ($('status')) $('status').textContent = statusText();
+  },
+};
+function statusText() {
+  const n = S.pending.size;
+  if (!folder.ready) return S.file ? `File from ${moment(parseDoc(S.file).saved)}` : '';
+  return unsent() ? 'Saving…' : n ? `${plural(n, 'change')} saved. ${n === 1 ? 'It waits' : 'They wait'} for the app.` : folder.at ? `Up to date, ${clock(folder.at)}` : 'Connected';
 }
 
 /* ============================================================ opening and locking */
 function gate(...kids) { $('app').hidden = true; $('gate').hidden = false; $('gate').replaceChildren(h('div', null, h('img', { src:'icon.png', alt:'' }), kids)); scrollTo(0, 0); }
+function gateDone() { $('gate').hidden = true; $('gate').replaceChildren(); $('app').hidden = false; }
 function fileInput(fn, accept, multiple) { const f = h('input', { type:'file', hidden:true, accept, multiple }); f.onchange = () => { const list = [...f.files]; f.value = ''; if (list.length) fn(list); }; return f; }
 const chooser = (label, cls, onError) => { const f = fileInput(async ([x]) => { try { await take(await x.text()); } catch (e) { onError(fail(e)); } }); return [btn(label, cls, () => f.click()), f]; };
+const folderBtn = (label, cls, onError) => btn(label, cls, async () => { try { await take(await folder.pick()); } catch (e) { if (!e || e.name !== 'AbortError') onError(fail(e)); } });
 function gateOpen(msg) {
-  const err = h('p', { className:'error', role:'alert' }, msg), tip = navigator.standalone === false;
-  gate(h('h1', null, 'Your expenses, on your iPhone'), tip ? [h('p', { className:'soft' }, 'First add this page to the Home Screen. It then opens like an app and keeps your data.'),
+  const err = h('p', { className:'error', role:'alert' }, msg), tip = IOS && navigator.standalone === false, bad = x => { err.textContent = x; };
+  const made = ' The Expense Tracker app for Windows or Mac makes this file (Settings, “Phone, browser and shared file”).';
+  gate(h('h1', null, PC ? 'Your expenses, in your browser' : `Your expenses, on your ${DEVICE}`), tip ? [h('p', { className:'soft' }, 'First add this page to the Home Screen. It then opens like an app and keeps your data.'),
       h('ol', null, h('li', null, 'Tap Share in Safari’s bar.'), h('li', null, 'Tap “Add to Home Screen”.'), h('li', null, 'Open Expenses from the Home Screen and choose the file there.'))]
-    : h('p', { className:'soft' }, 'Choose expenses.vault: Browse, Google Drive, Expense Tracker. The Expense Tracker app on your computer makes this file (Settings, “iPhone and shared file”).'),
-    err, chooser('Choose file', tip ? 'wide' : 'primary wide', t => { err.textContent = t; }));
+    : h('p', { className:'soft' }, canFolder ? 'Choose the folder “Expense Tracker” in your Google Drive. The page then always shows the latest entries, and saves yours there by itself.' + made
+      : { computer:`Choose ${MAIN} in the folder “Expense Tracker” of your Google Drive.`, phone:`Choose ${MAIN}: in the list of files open the menu ☰, then Drive, Expense Tracker.` }[DEVICE] + made || ''),
+    IOS && !tip && h('p', { className:'soft' }, `Choose ${MAIN}: Browse, Google Drive, Expense Tracker.` + made),
+    err, canFolder ? [folderBtn('Choose folder', 'primary wide', bad), h('div', { style:'text-align:center;margin-top:8px' }, chooser('Choose only the file', '', bad))] : chooser('Choose file', tip ? 'wide' : 'primary wide', bad));
 }
 async function take(text) {
   const doc = parseDoc(text);
   if (S.file) {
     const old = parseDoc(S.file);
-    if (doc.saved < old.saved) throw Error('This copy of the file is older than the one you have here. Open the Google Drive app once so that it catches up, then try again.');
-    if (!S.k && !sameKey(old, doc) && S.mine) throw Error('This file has another password. Unlock with the old password first, then get the latest file in Settings.');
+    if (doc.saved < old.saved) throw Error(`This copy of the file is older than the one you have here. ${PC ? 'Check that Google Drive is running and up to date' : 'Open the Google Drive app once so that it catches up'}, then try again.`);
+    if (!S.k && !sameKey(old, doc) && S.count) return ask('This file has another password', `${plural(S.count, 'change')} made here ${S.count === 1 ? 'is' : 'are'} not in it yet. To keep ${S.count === 1 ? 'it' : 'them'}, cancel and unlock with the old password first. If you no longer know it, go on without ${S.count === 1 ? 'it' : 'them'}.`, 'Go on without', () => { S.mine = null; S.count = 0; gateUnlock(text); store.put({ mine:null, count:0 }).catch(() => {}); });
   }
   if (sameKey(S.k, doc)) { const n = S.pending.size; await enter(S.k, text); closeAll(); const left = S.pending.size;
-    toast(n > left ? `Up to date. Your computer has added ${plural(n - left, 'change')} from here.` : 'Up to date'); }
+    toast(n > left ? `Up to date. ${plural(n - left, 'change')} from here ${n - left === 1 ? 'is' : 'are'} in the shared file now.` : 'Up to date'); folder.soon(); }
   else gateUnlock(text);
 }
-async function enter(k, text) {
+const enter = (k, text) => alone(async () => {
   let data; try { data = await unseal(k, parseDoc(text)); } catch { throw Error('That password is not right.'); }
   let pending = S.pending;
   if (!S.k && S.mine) {                              // just unlocked: bring back what was changed here
@@ -789,26 +900,32 @@ async function enter(k, text) {
   S.pending = C.stillPending(data.rows, pending); S.base = data.rows; S.owner = data.owner || ''; S.file = text; S.k = k;
   await persist();
   await store.put({ key:S.stay ? k : null });
-  S.touched = Date.now(); $('gate').hidden = true; $('gate').replaceChildren(); $('app').hidden = false;
   refresh();
-}
+});
 function gateUnlock(text, note) {
   const doc = parseDoc(text), a = h('input', { type:'password', autocomplete:'current-password', id:'pw', required:true }), err = h('p', { className:'error', role:'alert' }), go = h('button', { className:'btn primary wide' }, 'Unlock');
-  const stay = h('input', { type:'checkbox', checked:S.stay }), when = new Date(doc.saved);
+  const stay = h('input', { type:'checkbox', checked:S.stay });
   const form = h('form', { onsubmit:async e => {
     e.preventDefault(); if (go.disabled) return; go.disabled = true; go.textContent = 'Unlocking…'; err.textContent = '';
-    try { S.stay = stay.checked; await enter(await makeKey(a.value, doc.salt, doc.iterations), text); closeAll(); }
-    catch (x) { err.textContent = fail(x); go.disabled = false; go.textContent = 'Unlock'; a.select(); } } },
+    try {
+      if (folder.dir && !folder.ready) await folder.allow(true).catch(() => {});           // while the click still counts
+      S.stay = stay.checked; await enter(await makeKey(a.value, doc.salt, doc.iterations), text);
+      S.touched = Date.now(); folder.other = null; gateDone(); closeAll(); render(); folder.sync();
+    } catch (x) { err.textContent = fail(x); go.disabled = false; go.textContent = 'Unlock'; a.select(); } } },
     h('input', { type:'text', autocomplete:'username', value:'Expense Tracker', tabIndex:-1, ariaHidden:'true', style:'position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0;pointer-events:none' }),
-    field('Password', a), err, h('label', { className:'switch' }, stay, h('span', null, 'Stay unlocked on this iPhone', h('span', { className:'soft small', style:'display:block' }, 'Then anyone who can use the unlocked iPhone sees your entries.'))), go);
-  gate(h('h1', null, 'Unlock your expenses'), h('p', { className:'soft' }, note || `File from ${when.toLocaleString([], { dateStyle:'medium', timeStyle:'short' })}`), form,
-    text === S.file ? h('div', { style:'text-align:center;margin-top:10px' }, chooser('Get the latest file', '', t => { err.textContent = t; })) : S.file && h('div', { style:'text-align:center;margin-top:10px' }, link('Back', () => S.k ? ($('gate').hidden = true, $('app').hidden = false) : gateUnlock(S.file))));
+    field('Password', a), err, h('label', { className:'switch' }, stay, h('span', null, `Stay unlocked on this ${DEVICE}`, h('span', { className:'soft small', style:'display:block' }, PC ? 'Then anyone who can use this browser sees your entries.' : `Then anyone who can use the unlocked ${DEVICE} sees your entries.`))), go);
+  gate(h('h1', null, 'Unlock your expenses'), h('p', { className:'soft' }, note || `File from ${moment(doc.saved)}`), form,
+    h('div', { style:'text-align:center;margin-top:10px' }, text === S.file ? !folder.dir && chooser('Get the latest file', '', x => { err.textContent = x; }) : S.file && link('Back', () => S.k ? (gateDone(), render()) : gateUnlock(S.file))));
   if (matchMedia('(pointer:fine)').matches) a.focus();
 }
-function lock(note) {
-  S.k = S.book = null; S.base = S.rows = []; S.pending = new Map(); S.stay = false; store.put({ key:null }).catch(() => {});
-  closeAll(); $('main').replaceChildren(); $('head').replaceChildren(); $('toast').classList.remove('on'); $('toast').replaceChildren(); gateUnlock(S.file, note);
+function forget() { S.k = S.book = null; S.base = S.rows = []; S.pending = new Map(); closeAll(); $('main').replaceChildren(); $('head').replaceChildren(); $('nav').replaceChildren(); $('toast').classList.remove('on'); $('toast').replaceChildren(); if ($('ask').open) $('ask').close(); }
+function lock(note) { S.stay = false; store.put({ key:null }).catch(() => {}); forget(); gateUnlock(S.file, note); }
+/* One open page at a time: two would overwrite what the other one keeps. */
+function only(steal) {
+  if (!navigator.locks) return Promise.resolve(true);
+  return new Promise(ok => navigator.locks.request('expense-tracker', steal ? { steal:true } : { ifAvailable:true }, l => { ok(!!l); return l && new Promise(() => {}); }).catch(elsewhere));
 }
+function elsewhere() { forget(); gate(h('h1', null, 'Open in another window'), h('p', { className:'soft' }, 'Expense Tracker is in use in another tab or window of this browser.'), btn('Use it here', 'primary wide', () => begin(true))); }
 
 /* ============================================================ moving around: iOS's back swipe closes the top layer
    A layer is a sub page or a sheet. They open and close at once; the browser's history is brought to the same
@@ -869,7 +986,7 @@ function entryItem(e, showDate) {
     h('span', { className:'end' }, h('b', { className:'num ' + TONE[e.kind] }, C.inr(e.kind === 'transfer' || e.kind === 'opening' ? e.amount : amountOf(e))))));
 }
 function personItem(p) {
-  return h('li', null, h('button', { className:'it', onclick:() => openSub({ type:'person', id:p.i }) }, avatar(p), h('span', { className:'grow' }, h('b', null, p.name), h('span', { className:'sub' }, p.phone || 'no number')),
+  return h('li', null, h('button', { className:'it', ariaCurrent:wide.matches && S.person === p.i ? 'true' : null, onclick:() => showPerson(p.i) }, avatar(p), h('span', { className:'grow' }, h('b', null, p.name), h('span', { className:'sub' }, p.phone || 'no number')),
     h('span', { className:'end' }, h('b', { className:'num ' + tone(p.balance) }, C.inr(Math.abs(p.balance))), h('span', { className:'sub' }, words(p.balance)))));
 }
 const card = (title, extra, ...kids) => h('section', { className:'card' + (kids.flat()[0] instanceof HTMLUListElement ? ' list' : '') }, (title || extra) && h('div', { className:'row' }, h('h2', null, title), extra), kids);
@@ -886,19 +1003,33 @@ function grouped(rows, box) {
   };
   more(); return box;
 }
+/* The same as a table, where there is room for one. sort and onsort: headings that can be clicked. */
+function entryTable(rows, sort, onsort) {
+  const b = S.book, body = h('tbody'), arrow = (a, z) => sort === a ? ' ↓' : sort === z ? ' ↑' : '';
+  const th = (name, cls, a, z) => h('th', { className:cls }, onsort && a ? h('button', { type:'button', onclick:() => onsort(sort === a ? z : a) }, name + arrow(a, z)) : name);
+  const row = e => { const who = C.nameOf(b, e.person), cat = C.nameOf(b, e.category), acc = C.nameOf(b, e.account);
+    return h('tr', { tabIndex:0, onclick:() => openEntry(e), onkeydown:x => { if (x.key === 'Enter') openEntry(e); } }, h('td', { className:'d num' }, C.niceDate(e.date)), h('td', { className:'d' }, C.KINDS[e.kind]), h('td', { className:'b' }, who || cat || '–', who && cat && h('span', { className:'soft small', style:'display:block;font-weight:400' }, cat)),
+      h('td', null, e.note || ''), h('td', { className:'soft' }, e.kind === 'transfer' ? `${acc} → ${C.nameOf(b, e.to_account)}` : acc), h('td', { className:'n b num ' + TONE[e.kind] }, C.inr(e.kind === 'transfer' || e.kind === 'opening' ? e.amount : amountOf(e)))); };
+  return moreRows(h('table', { className:'t' }, h('thead', null, h('tr', null, th('Date', '', 'new', 'old'), th('Type'), th('Person / category'), th('Note'), th('Account'), th('Amount', 'n', 'high', 'low'))), body), body, rows, row);
+}
+function moreRows(table, body, rows, row) {
+  let shown = 0; const more = h('div', { style:'text-align:center' }), next = () => { body.append(...rows.slice(shown, shown + 200).map(row)); shown += 200; more.replaceChildren(shown < rows.length ? link(`Show more (${rows.length - shown})`, next) : ''); };
+  next(); return h('div', null, table, more);
+}
 const totalsLine = rows => [plural(rows.length, 'entry', 'entries'), ...[['Income', 'income'], ['Expenses', 'expense'], ['You gave', 'gave'], ['You got', 'got']].map(([n, k]) => { const v = rows.reduce((s, e) => s + (e.kind === k ? e.amount : 0), 0); return v && `${n} ${C.inr(v)}`; })].filter(Boolean).join(' · ');
 
 function columns(months, names, values, onpick) {
+  const big = roomy.matches;
   const NS = 'http://www.w3.org/2000/svg', s = (t, a, ...k) => { const e = document.createElementNS(NS, t); for (const [n, v] of Object.entries(a)) e.setAttribute(n, v); e.append(...k); return e; };
-  const W = 340, H = 190, max = Math.max(...values.flat()) / 100;
+  const W = big ? 600 : 340, H = big ? 232 : 190, max = Math.max(...values.flat()) / 100;
   let step = 1, top = 1;
   if (max > 0) { const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw)); step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(x => x >= raw); top = Math.ceil(max / step - 1e-9) * step; }
-  const L = 46, B = H - 24, room = B - 12, band = (W - L) / months.length, w = Math.min(18, (band - 12) / 2);
+  const L = 46, B = H - 24, room = B - 12, band = (W - L) / months.length, w = Math.min(big ? 24 : 18, (band - 12) / 2);
   const svg = s('svg', { class:'chart', viewBox:`0 0 ${W} ${H}`, role:'group', 'aria-label':`${names.join(' and ')} by month` });
   for (let t = 0; t <= (max > 0 ? top + 1e-9 : 0); t += step) { const y = B - room * t / top;
     svg.append(s('rect', { x:L, y:y - .5, width:W - L, height:1, fill:t ? 'var(--grid)' : 'var(--axis)' }), s('text', { x:L - 6, y:y + 4, 'text-anchor':'end' }, C.inrShort(Math.round(t * 100)))); }
   months.forEach((m, i) => {
-    const x = L + band * i, g = s('g', { role:'button', tabindex:0, 'aria-label':`${C.monthName(m)}: ${names[0]} ${C.inr(values[i][0])}, ${names[1]} ${C.inr(values[i][1])}` }, s('rect', { class:'hit', x, y:0, width:band, height:H, rx:8 }));
+    const x = L + band * i, g = s('g', { role:'button', tabindex:0, 'aria-label':`${C.monthName(m)}: ${names[0]} ${C.inr(values[i][0])}, ${names[1]} ${C.inr(values[i][1])}` }, s('title', {}, `${C.monthName(m)}\n${names[0]}: ${C.inr(values[i][0])}\n${names[1]}: ${C.inr(values[i][1])}`), s('rect', { class:'hit', x, y:0, width:band, height:H, rx:8 }));
     values[i].forEach((v, k) => { if (v > 0) { const hh = Math.max(room * v / 100 / top, 2), r = Math.min(4, hh, w / 2), x0 = x + band / 2 - w - 1 + k * (w + 2), y0 = B - hh;
       g.append(s('path', { d:`M${x0} ${B}V${y0 + r}Q${x0} ${y0} ${x0 + r} ${y0}H${x0 + w - r}Q${x0 + w} ${y0} ${x0 + w} ${y0 + r}V${B}Z`, fill:`var(--s${k})` })); } });
     const name = C.MONTHS[Number(m.slice(5, 7)) - 1];
@@ -911,68 +1042,87 @@ function columns(months, names, values, onpick) {
 
 /* ============================================================ pages */
 const TABS = [['home', 'Home', 'home'], ['people', 'People', 'people'], ['list', 'Entries', 'list'], ['savings', 'Savings', 'growth']];
+const act = (ic, label, fn, cls) => wide.matches ? btn(label, cls, fn, ic) : iconBtn(ic, label, fn);
+const openSettings = () => { const v = S.sub[S.sub.length - 1]; if (!v || v.type !== 'settings') openSub({ type:'settings' }); };
 function render() {
   if (!S.k) return;
-  const sub = S.sub[S.sub.length - 1], main = $('main'), head = $('head'), had = document.activeElement && document.activeElement.id;
+  const big = wide.matches, sub = S.sub[S.sub.length - 1], main = $('main'), head = $('head'), had = document.activeElement && document.activeElement.id, here = sub && sub.type === 'settings' ? 'settings' : S.tab;
+  const scrolled = [...main.querySelectorAll('[data-keep]')].map(x => [x.dataset.keep, x.scrollTop]);
   head.className = sub ? 'sub' : '';
-  const nav = TABS.map(([id, name, ic]) => h('button', { type:'button', onclick:() => go(id) }, icon(ic), name));
-  nav.forEach((b, i) => { if (TABS[i][0] === S.tab) b.setAttribute('aria-current', 'page'); });
-  nav.splice(2, 0, h('button', { type:'button', className:'add', ariaLabel:'Add an entry', onclick:() => openEntry(null, sub && sub.type === 'person' ? { kind:'gave', person:sub.id } : S.tab === 'people' ? { kind:'gave' } : {}) }, icon('plus')));
-  $('nav').replaceChildren(...nav);
-  main.replaceChildren(banner() || '', ...(sub ? SUBS[sub.type](sub, head) : PAGES[S.tab](head)).flat(3).filter(Boolean));
+  const item = (id, name, ic, fn) => h('button', { type:'button', ariaCurrent:here === id ? 'page' : null, onclick:fn }, icon(ic), name), tabs = TABS.map(([id, name, ic]) => item(id, name, ic, () => go(id)));
+  const who = sub && sub.type === 'person' ? sub.id : big && S.tab === 'people' && !sub ? S.person : null;
+  const add = h('button', { type:'button', className:'add', ariaLabel:big ? null : 'Add an entry', onclick:() => openEntry(null, who ? { kind:'gave', person:who } : S.tab === 'people' ? { kind:'gave' } : {}) }, icon('plus'), big && 'Add entry');
+  $('nav').replaceChildren(...(big ? [h('div', { className:'logo' }, h('img', { src:'icon.png', alt:'' }), 'Expense Tracker'), add, ...tabs, h('span', { className:'grow' }), item('import', 'Import', 'import', openImport), item('settings', 'Settings', 'settings', openSettings), h('p', { id:'status', role:'status' }, statusText())]
+    : [...tabs.slice(0, 2), add, ...tabs.slice(2)]));
+  main.replaceChildren(banner() || '', ...(sub ? SUBS[sub.type](sub, head) : PAGES[S.tab](head)).flat(9).filter(Boolean));
+  for (const [k, y] of scrolled) { const x = main.querySelector(`[data-keep="${k}"]`); if (x) x.scrollTop = y; }
   if (had && $(had) && $(had) !== document.activeElement) { const x = $(had); x.focus(); if (x.setSelectionRange) try { x.setSelectionRange(x.value.length, x.value.length); } catch {} }
 }
+for (const m of [wide, roomy]) m.addEventListener('change', () => { if (S.k && $('gate').hidden) render(); });
 function go(id) { const same = S.tab === id && !S.sub.length; closeAll(); S.tab = id; render(); scrollTo({ top:0, behavior:same ? 'smooth' : 'auto' }); }
-const heading = (head, title, ...actions) => head.replaceChildren(S.sub.length ? iconBtn('back', 'Back', back) : '', h('h1', null, title), ...actions, S.sub.length ? '' : iconBtn('settings', 'Settings', () => openSub({ type:'settings' })));
+function showPerson(id) { if (!wide.matches) return openSub({ type:'person', id }); S.person = id; if (S.tab !== 'people' || S.sub.length) go('people'); else render(); }
+const heading = (head, title, ...actions) => head.replaceChildren(S.sub.length ? iconBtn('back', 'Back', back) : '', h('h1', null, title), ...actions, S.sub.length || wide.matches ? '' : iconBtn('settings', 'Settings', openSettings));
 function banner() {
-  const n = unsent(); if (!n) return null;
-  return h('div', { id:'banner' }, h('span', { className:'grow' }, n === 1 ? '1 change is only on this iPhone' : `${n} changes are only on this iPhone`), btn('Save to Drive', '', toDrive));
+  const n = unsent(), box = (text, label, fn) => h('div', { id:'banner' }, h('span', { className:'grow' }, text), btn(label, '', fn));
+  if (folder.other) return box('The password of the shared file was changed.', 'Enter it', () => gateUnlock(folder.other));
+  if (folder.dir && !folder.ready) return box('The browser needs your OK to use the Drive folder again.', 'Connect', () => folder.connect());
+  if (folder.ready) return folder.problem ? box(folder.problem, 'Try again', () => folder.connect()) : null;
+  return n ? box(n === 1 ? `1 change is only on this ${DEVICE}` : `${n} changes are only on this ${DEVICE}`, 'Save to Drive', toDrive) : null;
 }
 const PAGES = {
   home(head) {
     heading(head, S.owner ? `Hello, ${S.owner}` : 'Home');
     const b = S.book, day = today(), first = day.slice(0, 8) + '01', last = C.addMonths(first, -1), s = C.summary(b, day), now = C.totals(b, first, day), before = C.totals(b, last, C.monthEnd(last));
     const get = s.people.filter(p => p.balance > 0).length, give = s.people.filter(p => p.balance < 0).length, lastName = C.monthName(last).split(' ')[0];
-    const show = f => { S.f.people.show = f; go('people'); };
+    const show = f => { S.f.people.show = f; S.person = null; go('people'); };
     const own = S.f.chart || (b.entry.some(e => e.kind === 'expense' || e.kind === 'income') || !b.entry.length ? 'own' : 'people'); S.f.chart = own;
     const months = [5, 4, 3, 2, 1, 0].map(n => C.addMonths(first, -n)), values = months.map(m => { const t = C.totals(b, m, C.monthEnd(m)); return own === 'own' ? [t.income, t.expense] : [t.got, t.gave]; });
     const cats = C.byCategory(b, first, day), shown = cats.length > 7 ? [...cats.slice(0, 6), [`${cats.length - 6} others`, cats.slice(6).reduce((n, c) => n + c[1], 0)]] : cats;
     const due = s.holdings.filter(x => x.days_left !== null && x.days_left <= 60).sort((x, y) => x.days_left - y.days_left).slice(0, 4), recent = C.find(b, { sort:'new' }).filter(e => e.kind !== 'opening').slice(0, 8);
+    const most = wide.matches ? s.people.filter(p => p.balance).sort((x, y) => Math.abs(y.balance) - Math.abs(x.balance)).slice(0, 5) : [];
+    const side = [due.length > 0 && card('Maturing soon', null, h('ul', { className:'items' }, due.map(x => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, x.name), h('span', { className:'sub' }, x.days_left <= 0 ? `Matured on ${C.niceDate(x.maturity_date)}` : `${C.niceDate(x.maturity_date)} · in ${plural(x.days_left, 'day')}`)), h('b', { className:'end num' }, C.inr(x.maturity_value))))))),
+      most.length > 0 && card('Largest balances', link('See all', () => show('all')), h('ul', { className:'items' }, most.map(personItem)))].filter(Boolean);
     return [
-      h('section', { className:'card hero' }, h('span', { className:'small soft' }, 'Net worth'), h('div', { className:'big num' }, C.inr(s.net)),
+      h('section', { className:'card hero' }, h('div', null, h('span', { className:'small soft' }, 'Net worth'), h('div', { className:'big num' }, C.inr(s.net))),
         h('dl', { className:'num' }, [['Cash & bank', s.cash], ['Investments', s.investments]].map(([n, v]) => h('div', null, h('dt', null, n), h('dd', null, C.inr(v)))))),
       h('div', { className:'tiles' }, tile('You’ll get', C.inr(s.get), get ? 'from ' + plural(get, 'person', 'people') : 'nothing pending', s.get ? 'good' : '', () => show('get')),
         tile('You’ll give', C.inr(s.give), give ? 'to ' + plural(give, 'person', 'people') : 'nothing pending', s.give ? 'bad' : '', () => show('give')),
         tile('Spent this month', C.inr(now.expense), `${C.inr(before.expense)} in ${lastName}`), tile('Income this month', C.inr(now.income), `${C.inr(before.income)} in ${lastName}`)),
-      card('Last 6 months', null, segments([['own', 'Income & expenses'], ['people', 'With people']], own, v => { S.f.chart = v; render(); }),
-        columns(months, own === 'own' ? ['Income', 'Expenses'] : ['You got', 'You gave'], values, m => openSub({ type:'month', first:m, view:own }))),
-      shown.length > 0 && card('Spending this month', null, h('div', { className:'bars num' }, shown.map(([n, v]) => [h('span', null, n), h('i', { style:`width:${v / Math.max(...shown.map(c => c[1])) * 100}%` }), h('span', { className:'soft' }, C.inr(v))]))),
-      due.length > 0 && card('Maturing soon', null, h('ul', { className:'items' }, due.map(x => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, x.name), h('span', { className:'sub' }, x.days_left <= 0 ? `Matured on ${C.niceDate(x.maturity_date)}` : `${C.niceDate(x.maturity_date)} · in ${plural(x.days_left, 'day')}`)), h('b', { className:'end num' }, C.inr(x.maturity_value))))))),
-      card('Latest entries', recent.length > 0 && link('See all', () => go('list')), recent.length ? h('ul', { className:'items' }, recent.map(e => entryItem(e, true))) : h('p', { className:'none' }, 'No entries yet. Tap + to add one.')),
+      h('div', { className:'cols' }, card('Last 6 months', null, segments([['own', 'Income & expenses'], ['people', 'With people']], own, v => { S.f.chart = v; render(); }),
+          columns(months, own === 'own' ? ['Income', 'Expenses'] : ['You got', 'You gave'], values, m => openSub({ type:'month', first:m, view:own }))),
+        shown.length > 0 && card('Spending this month', null, h('div', { className:'bars num' }, shown.map(([n, v]) => [h('span', null, n), h('i', { style:`width:${v / Math.max(...shown.map(c => c[1])) * 100}%` }), h('span', { className:'soft' }, C.inr(v))])))),
+      h('div', { className:'cols' }, side.length > 0 && h('div', { className:'side' }, side),
+        card('Latest entries', recent.length > 0 && link('See all', () => go('list')), recent.length ? h('ul', { className:'items' }, recent.map(e => entryItem(e, true))) : h('p', { className:'none' }, 'No entries yet. Add the first one with +.'))),
     ];
   },
   people(head) {
-    heading(head, 'People', iconBtn('import', 'Import from Khatabook', openImport), iconBtn('person', 'Add a person', () => openPerson(null)));
-    const f = S.f.people, all = C.people(S.book).filter(p => !p.archived), sum = t => all.reduce((n, p) => n + Math.max(t * p.balance, 0), 0), box = h('div');
+    const big = wide.matches, f = S.f.people, all = C.people(S.book).filter(p => !p.archived), sum = t => all.reduce((n, p) => n + Math.max(t * p.balance, 0), 0), box = h('div'), right = h('div', { className:'right' });
+    heading(head, 'People', act('import', 'Import from Khatabook', openImport), act('person', 'Add a person', () => openPerson(null)));
     const draw = () => {
       const q = f.q.toLowerCase().split(/\s+/).filter(Boolean), test = { all:() => true, get:p => p.balance > 0, give:p => p.balance < 0, zero:p => !p.balance }[f.show];
       const by = { recent:(x, y) => x.last < y.last ? 1 : x.last > y.last ? -1 : 0, name:(x, y) => x.name.localeCompare(y.name), high:(x, y) => Math.abs(y.balance) - Math.abs(x.balance), low:(x, y) => Math.abs(x.balance) - Math.abs(y.balance) }[f.sort];
       const rows = all.filter(p => test(p) && q.every(w => `${p.name} ${p.phone || ''}`.toLowerCase().includes(w))).sort(by);
-      box.replaceChildren(rows.length ? card('', null, h('ul', { className:'items' }, rows.map(personItem))) : h('p', { className:'none' }, all.length ? 'Nobody matches.' : 'No people yet. Add someone, or import from Khatabook.'));
+      if (big) { if (!all.some(p => p.i === S.person) || (q.length && rows.length && !rows.some(p => p.i === S.person))) S.person = rows.length ? rows[0].i : null;
+        const p = all.find(x => x.i === S.person); right.replaceChildren(...(p ? personView(p, true).flat(9).filter(Boolean) : [card('', null, h('p', { className:'none' }, 'Choose someone to see their entries.'))])); }
+      const list = rows.length ? card('', null, h('ul', { className:'items' }, rows.map(personItem))) : h('p', { className:'none' }, all.length ? 'Nobody matches.' : 'No people yet. Add someone, or import from Khatabook.');
+      if (rows.length) list.dataset.keep = 'people';
+      box.replaceChildren(list);
     };
     draw();
-    return [h('p', { className:'num', style:'margin:0 2px 10px' }, h('span', { className:'good' }, `You’ll get ${C.inr(sum(1))}`), '  ·  ', h('span', { className:'bad' }, `You’ll give ${C.inr(sum(-1))}`)),
+    const top = [h('p', { className:'num', style:'margin:0 2px 10px' }, h('span', { className:'good' }, `You’ll get ${C.inr(sum(1))}`), '  ·  ', h('span', { className:'bad' }, `You’ll give ${C.inr(sum(-1))}`)),
       h('div', { className:'filters' }, h('input', { type:'search', id:'q-people', placeholder:'Find by name or number', ariaLabel:'Find a person', value:f.q, oninput:e => { f.q = e.target.value; draw(); } }),
         h('div', { className:'two' }, select([['all', 'Everyone'], ['get', 'You’ll get'], ['give', 'You’ll give'], ['zero', 'Settled']], f.show, v => { f.show = v; draw(); }, 'Show'),
           select([['recent', 'Latest first'], ['name', 'Name A–Z'], ['high', 'Largest balance'], ['low', 'Smallest balance']], f.sort, v => { f.sort = v; draw(); }, 'Sort'))), box];
+    return big ? [h('div', { className:'panes' }, h('div', { className:'left' }, top), right)] : top;
   },
   list(head) {
     heading(head, 'Entries');
-    const f = S.f.list, b = S.book, box = h('section', { className:'card list' }), foot = h('p', { className:'small soft num', style:'margin:0 2px 10px' }), dates = h('div', { className:'two' }), presets = C.ranges(today());
+    const big = wide.matches, f = S.f.list, b = S.book, box = h('section', { className:'card list' }), foot = h('p', { className:'small soft num', style:'margin:0 2px 10px' }), dates = h('div', { className:'two dates' }), presets = C.ranges(today());
     const draw = () => {
       const p = presets.find(x => x[0] === f.period), rows = C.find(b, { ...f, from:f.period === 'custom' ? f.from : p[2], to:f.period === 'custom' ? f.to : p[3] });
       foot.textContent = totalsLine(rows); delete box.dataset.day;
       if (!rows.length) box.replaceChildren(h('p', { className:'none' }, 'No entries match.'));
+      else if (big) box.replaceChildren(entryTable(rows, f.sort, s => { f.sort = s; draw(); }));
       else if (f.sort === 'new' || f.sort === 'old') grouped(rows, (box.replaceChildren(), box));
       else box.replaceChildren(h('ul', { className:'items' }, rows.slice(0, 300).map(e => entryItem(e, true))), rows.length > 300 ? h('p', { className:'none' }, 'The first 300 are shown.') : '');
       dates.hidden = f.period !== 'custom';
@@ -980,11 +1130,12 @@ const PAGES = {
     const date = (key, label) => field(label, h('input', { type:'date', value:f[key] || '', onchange:e => { f[key] = e.target.value || null; draw(); } }));
     dates.append(date('from', 'From'), date('to', 'To'));
     const pick = (choices, key, label) => select(choices, f[key], v => { f[key] = v; draw(); }, label), named = list => list.map(r => [r.i, r.name]);
+    const search = h('input', { type:'search', id:'q-list', placeholder:'Note, person, category or amount', ariaLabel:'Find an entry', value:f.search, oninput:e => { f.search = e.target.value; draw(); } });
+    const period = pick(presets.map(p => [p[0], p[1]]), 'period', 'Period'), kind = pick([['', 'All types'], ['own', 'Income and expenses'], ['people', 'With people'], ...['expense', 'income', 'gave', 'got', 'transfer'].map(k => [k, C.KINDS[k]])], 'kind', 'Type');
+    const category = pick([['', 'All categories'], ...b.category.filter(c => !c.archived).map(c => [c.i, c.name + (c.type === 'income' ? ' (income)' : '')])], 'category', 'Category'), account = pick([['', 'All accounts'], ...named(b.account.filter(a => !a.archived))], 'account', 'Account');
     draw();
-    return [h('div', { className:'filters' }, h('input', { type:'search', id:'q-list', placeholder:'Note, person, category or amount', ariaLabel:'Find an entry', value:f.search, oninput:e => { f.search = e.target.value; draw(); } }),
-        h('div', { className:'two' }, pick(presets.map(p => [p[0], p[1]]), 'period', 'Period'), pick([['', 'All types'], ['own', 'Income and expenses'], ['people', 'With people'], ...['expense', 'income', 'gave', 'got', 'transfer'].map(k => [k, C.KINDS[k]])], 'kind', 'Type')), dates,
-        h('div', { className:'two' }, pick([['', 'All categories'], ...b.category.filter(c => !c.archived).map(c => [c.i, c.name + (c.type === 'income' ? ' (income)' : '')])], 'category', 'Category'), pick([['', 'All accounts'], ...named(b.account.filter(a => !a.archived))], 'account', 'Account')),
-        pick([['new', 'Newest first'], ['old', 'Oldest first'], ['high', 'Largest amount first'], ['low', 'Smallest amount first']], 'sort', 'Sort')), foot, box];
+    return [big ? h('div', { className:'filters line' }, search, period, kind, category, account, dates)
+      : h('div', { className:'filters' }, search, h('div', { className:'two' }, period, kind), dates, h('div', { className:'two' }, category, account), pick([['new', 'Newest first'], ['old', 'Oldest first'], ['high', 'Largest amount first'], ['low', 'Smallest amount first']], 'sort', 'Sort')), foot, box];
   },
   savings(head) {
     heading(head, 'Savings');
@@ -994,49 +1145,61 @@ const PAGES = {
       return g === 'market' ? `${+(x.units || 0).toFixed(8)} ${C.TYPES[x.type][2]}${x.priced ? '' : ' · price not set'}` : x.value_date ? `balance on ${C.niceDate(x.value_date)}` : ''; };
     return [h('div', { className:'tiles' }, tile('Total value', C.inr(s.cash + s.investments), 'without money with people'), tile('Cash & bank', C.inr(s.cash), plural(s.accounts.length, 'account'), s.cash < 0 ? 'bad' : ''),
         tile('Invested', C.inr(s.invested), plural(s.holdings.length, 'investment')), tile('Gain so far', C.inr(gain, { plus:true }), s.invested ? pct(gain / s.invested * 100) : '', gain > 0 ? 'good' : gain < 0 ? 'bad' : '')),
-      total > 0 && card('Where your money is', null, h('div', { className:'split', ariaHidden:'true' }, parts.map(p => h('i', { style:`flex:${p[1]};background:var(--s${p[2]})` }))),
-        h('ul', { className:'keys num' }, parts.map(p => h('li', null, h('span', null, h('span', { className:'dot', style:`background:var(--s${p[2]})` }), p[0]), h('span', { className:'soft' }, `${C.inr(p[1])} · ${Math.round(p[1] / total * 100)}%`))))),
-      card('Investments', null, s.holdings.length ? h('ul', { className:'items' }, s.holdings.slice().sort((x, y) => y.current - x.current).map(x => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, x.name), h('span', { className:'sub' }, [C.TYPES[x.type][0], x.institution].filter(Boolean).join(' · ')), h('span', { className:'sub' }, about(x))),
+      h('div', { className:'cols even' }, h('div', null, total > 0 && card('Where your money is', null, h('div', { className:'split', ariaHidden:'true' }, parts.map(p => h('i', { style:`flex:${p[1]};background:var(--s${p[2]})` }))),
+          h('ul', { className:'keys num' }, parts.map(p => h('li', null, h('span', null, h('span', { className:'dot', style:`background:var(--s${p[2]})` }), p[0]), h('span', { className:'soft' }, `${C.inr(p[1])} · ${Math.round(p[1] / total * 100)}%`))))),
+        wide.matches && accountsCard(s)),
+      h('div', null, card('Investments', null, s.holdings.length ? h('ul', { className:'items' }, s.holdings.slice().sort((x, y) => y.current - x.current).map(x => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, x.name), h('span', { className:'sub' }, [C.TYPES[x.type][0], x.institution].filter(Boolean).join(' · ')), h('span', { className:'sub' }, about(x))),
         h('span', { className:'end' }, h('b', { className:'num' }, C.inr(x.current)), h('span', { className:'sub num ' + (x.gain > 0 ? 'good' : x.gain < 0 ? 'bad' : '') }, C.inr(x.gain, { plus:true }) + (x.gain_pct === null ? '' : ` (${pct(x.gain_pct)})`))))))) : h('p', { className:'none' }, 'Nothing here yet.')),
-      card('Savings, cash and cards', null, h('ul', { className:'items' }, s.accounts.map(a => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, a.name), h('span', { className:'sub' }, C.ACCOUNTS[a.type] || a.type)), h('b', { className:'end num ' + (a.balance < 0 ? 'bad' : '') }, C.inr(a.balance))))))),
-      h('p', { className:'small soft', style:'padding:2px 4px' }, 'Add or change investments and accounts, and update prices, in the app on your computer.')];
+        !wide.matches && accountsCard(s))),
+      h('p', { className:'small soft', style:'padding:2px 4px' }, 'Investments and accounts are added and changed, and prices updated, in the Expense Tracker app for Windows or Mac.')];
   },
 };
+const accountsCard = s => card('Savings, cash and cards', null, h('ul', { className:'items' }, s.accounts.map(a => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, a.name), h('span', { className:'sub' }, C.ACCOUNTS[a.type] || a.type)), h('b', { className:'end num ' + (a.balance < 0 ? 'bad' : '') }, C.inr(a.balance)))))));
+/* One person: balance, buttons, statement. pane: beside the list, on a wide screen. */
+function personView(p, pane) {
+  const rows = C.statement(S.book, p.i).reverse(), d = C.phone10(p.phone), wa = d.length === 10 && /^[6-9]/.test(d) ? '91' + d : '';
+  const details = e => [e.kind === 'opening' && !e.note ? 'Opening balance' : e.note, C.nameOf(S.book, e.category)].filter(Boolean).join(' · '), open = e => openEntry(S.book.by.get(e.i));
+  const ways = [d && !PC && h('a', { className:'icon', href:'tel:' + p.phone.replace(/[^+\d]/g, ''), ariaLabel:'Call' }, icon('phone')), wa && h('a', { className:'icon', href:'https://wa.me/' + wa, target:'_blank', rel:'noopener noreferrer', ariaLabel:'WhatsApp', title:'WhatsApp' }, icon('chat')), pane && iconBtn('edit', 'Edit this person', () => openPerson(p))];
+  const line = e => h('li', null, h('button', { className:'it', onclick:() => open(e) }, h('span', { className:'grow' }, h('b', null, C.niceDate(e.date)), h('span', { className:'sub' }, details(e))),
+    h('span', { className:'end' }, h('b', { className:'num ' + (e.signed > 0 ? 'bad' : 'good') }, `${e.signed > 0 ? 'Gave' : 'Got'} ${C.inr(Math.abs(e.signed))}`), h('span', { className:'sub num' }, `Balance ${C.inr(e.balance)}`))));
+  const tr = e => h('tr', { tabIndex:0, onclick:() => open(e), onkeydown:x => { if (x.key === 'Enter') open(e); } }, h('td', { className:'d num' }, C.niceDate(e.date)), h('td', null, details(e)), h('td', { className:'n num bad' }, e.signed > 0 ? C.inr(e.signed) : ''), h('td', { className:'n num good' }, e.signed < 0 ? C.inr(-e.signed) : ''), h('td', { className:'n num' }, C.inr(e.balance)));
+  const ul = h('ul', { className:'items' }), body = h('tbody');
+  const list = pane && roomy.matches ? moreRows(h('table', { className:'t' }, h('thead', null, h('tr', null, h('th', null, 'Date'), h('th', null, 'Details'), h('th', { className:'n' }, 'You gave'), h('th', { className:'n' }, 'You got'), h('th', { className:'n' }, 'Balance'))), body), body, rows, tr) : moreRows(ul, ul, rows, line);
+  return [h('section', { className:'card' }, h('div', { className:'row', style:'margin-bottom:14px' }, avatar(p, true), h('div', { className:'grow' }, pane && h('h2', { style:'font-size:18px' }, p.name), h('b', { className:'num ' + tone(p.balance), style:'font-size:27px;line-height:1.2;display:block' }, C.inr(Math.abs(p.balance))), h('span', { className:'soft' }, words(p.balance))), ways),
+      h('p', { className:'small soft', style:'margin-bottom:12px' }, [p.phone, p.gender, p.note].filter(Boolean).join(' · ')),
+      h('div', { className:'two' }, btn('You gave', 'gave', () => openEntry(null, { kind:'gave', person:p.i }), 'out'), btn('You got', 'got', () => openEntry(null, { kind:'got', person:p.i }), 'in')),
+      p.balance !== 0 && h('div', { style:'margin-top:10px' }, btn(`Settle up (${p.balance > 0 ? 'get' : 'give'} ${C.inr(Math.abs(p.balance))})`, 'wide', () => openEntry(null, { kind:p.balance > 0 ? 'got' : 'gave', person:p.i, amount:Math.abs(p.balance), note:'Settled up' }, `Settle up with ${p.name}`), 'check'))),
+    card(plural(rows.length, 'entry', 'entries'), null, rows.length ? list : h('p', { className:'none' }, 'No entries with this person yet.'))];
+}
 const SUBS = {
   person(v, head) {
     const p = C.people(S.book).find(x => x.i === v.id);
     if (!p) { heading(head, ''); return [h('p', { className:'none' }, 'This person is no longer here.')]; }
-    heading(head, p.name, iconBtn('edit', 'Edit this person', () => openPerson(p)));
-    const rows = C.statement(S.book, p.i).reverse(), d = C.phone10(p.phone), wa = d.length === 10 && /^[6-9]/.test(d) ? '91' + d : '';
-    const ways = [d && h('a', { className:'icon', href:'tel:' + p.phone.replace(/[^+\d]/g, ''), ariaLabel:'Call' }, icon('phone')), wa && h('a', { className:'icon', href:'https://wa.me/' + wa, target:'_blank', rel:'noopener noreferrer', ariaLabel:'WhatsApp' }, icon('chat'))];
-    let shown = 150; const ul = h('ul', { className:'items' });
-    const line = e => h('li', null, h('button', { className:'it', onclick:() => openEntry(S.book.by.get(e.i)) }, h('span', { className:'grow' }, h('b', null, C.niceDate(e.date)), h('span', { className:'sub' }, [e.kind === 'opening' && !e.note ? 'Opening balance' : e.note, C.nameOf(S.book, e.category)].filter(Boolean).join(' · '))),
-      h('span', { className:'end' }, h('b', { className:'num ' + (e.signed > 0 ? 'bad' : 'good') }, `${e.signed > 0 ? 'Gave' : 'Got'} ${C.inr(Math.abs(e.signed))}`), h('span', { className:'sub num' }, `Balance ${C.inr(e.balance)}`))));
-    ul.append(...rows.slice(0, shown).map(line));
-    const more = h('div', { style:'text-align:center', hidden:rows.length <= shown }, link('Show more', () => { ul.append(...rows.slice(shown, shown + 150).map(line)); shown += 150; more.hidden = rows.length <= shown; }));
-    return [h('section', { className:'card' }, h('div', { className:'row', style:'margin-bottom:14px' }, avatar(p, true), h('div', { className:'grow' }, h('b', { className:'num ' + tone(p.balance), style:'font-size:27px;line-height:1.2;display:block' }, C.inr(Math.abs(p.balance))), h('span', { className:'soft' }, words(p.balance))), ways),
-        h('p', { className:'small soft', style:'margin-bottom:12px' }, [p.phone, p.gender, p.note].filter(Boolean).join(' · ')),
-        h('div', { className:'two' }, btn('You gave', 'gave', () => openEntry(null, { kind:'gave', person:p.i }), 'out'), btn('You got', 'got', () => openEntry(null, { kind:'got', person:p.i }), 'in')),
-        p.balance !== 0 && h('div', { style:'margin-top:10px' }, btn(`Settle up (${p.balance > 0 ? 'get' : 'give'} ${C.inr(Math.abs(p.balance))})`, 'wide', () => openEntry(null, { kind:p.balance > 0 ? 'got' : 'gave', person:p.i, amount:Math.abs(p.balance), note:'Settled up' }, `Settle up with ${p.name}`), 'check'))),
-      card(plural(rows.length, 'entry', 'entries'), null, rows.length ? ul : h('p', { className:'none' }, 'No entries with this person yet.'), more)];
+    heading(head, p.name, act('edit', 'Edit this person', () => openPerson(p)));
+    return personView(p, false);
   },
   month(v, head) {
     heading(head, C.monthName(v.first));
     const box = h('section', { className:'card list' }), foot = h('p', { className:'small soft num', style:'margin:12px 2px 10px' }), all = C.find(S.book, { from:v.first, to:C.monthEnd(v.first), sort:'new' });
-    const draw = () => { const rows = all.filter({ all:() => true, own:e => C.isExpense(e) || C.isIncome(e), people:e => e.kind === 'gave' || e.kind === 'got' }[v.view]); foot.textContent = totalsLine(rows); delete box.dataset.day; box.replaceChildren(rows.length ? '' : h('p', { className:'none' }, 'No entries in this view.')); if (rows.length) grouped(rows, box); };
+    const draw = () => { const rows = all.filter({ all:() => true, own:e => C.isExpense(e) || C.isIncome(e), people:e => e.kind === 'gave' || e.kind === 'got' }[v.view]); foot.textContent = totalsLine(rows); delete box.dataset.day; box.replaceChildren(rows.length ? wide.matches ? entryTable(rows) : '' : h('p', { className:'none' }, 'No entries in this view.')); if (rows.length && !wide.matches) grouped(rows, box); };
     draw();
-    return [segments([['all', 'All'], ['own', 'Income & expenses'], ['people', 'With people']], v.view, x => { v.view = x; draw(); }), foot, box];
+    return [h('div', { style:'max-width:560px' }, segments([['all', 'All'], ['own', 'Income & expenses'], ['people', 'With people']], v.view, x => { v.view = x; draw(); })), foot, box];
   },
   settings(v, head) {
     heading(head, 'Settings');
-    const doc = parseDoc(S.file), n = unsent(), wait = S.pending.size - n, err = h('p', { className:'error', role:'alert' });
-    const stay = h('input', { type:'checkbox', checked:S.stay, onchange:async () => { S.stay = stay.checked; try { await store.put({ key:S.stay ? S.k : null }); toast(S.stay ? 'Stays unlocked on this iPhone' : 'Asks for the password again'); } catch (e) { toast(fail(e)); } } });
-    return [card('Shared file', null, h('p', { className:'soft', style:'margin-bottom:12px' }, `You have the file from ${new Date(doc.saved).toLocaleString([], { dateStyle:'medium', timeStyle:'short' })}.`), err,
-        chooser('Get the latest file', 'wide', t => { err.textContent = t; }), h('div', { style:'height:10px' }), btn('Save my changes to Drive', 'wide' + (n ? ' primary' : ''), toDrive),
-        h('p', { className:'small soft', style:'margin-top:12px' }, S.pending.size ? [n && `${plural(n, 'change')} only on this iPhone.`, wait > 0 && `${plural(wait, 'change')} saved to Drive, not yet in your file. Your computer adds ${wait === 1 ? 'it' : 'them'} when Expense Tracker is open there; then get the latest file.`].filter(Boolean).join(' ') : 'Everything you changed here is in the shared file.')),
-      card('Khatabook', null, h('p', { className:'soft', style:'margin-bottom:12px' }, 'In Khatabook, download a report as PDF and save it to Files. Then choose it here: only what is new is added.'), btn('Import Khatabook PDFs', 'wide', openImport, 'import')),
-      card('This iPhone', null, h('label', { className:'switch', style:'margin-top:6px' }, stay, h('span', null, 'Stay unlocked', h('span', { className:'soft small', style:'display:block' }, 'Otherwise it locks after five minutes without use and when iOS closes it.'))),
-        btn('Lock now', 'wide', () => lock()), h('div', { style:'height:10px' }), btn('Remove everything from this iPhone', 'wide danger', () => ask('Remove everything from this iPhone?', (S.pending.size ? `${plural(S.pending.size, 'change')} made here ${S.pending.size === 1 ? 'is' : 'are'} not in the shared file yet and will be lost. ` : '') + 'The file in Google Drive stays.', 'Remove', async () => { try { await store.put({ file:null, mine:null, key:null }); } catch (e) { return toast(fail(e)); } S.file = S.mine = null; lock.off = true; location.reload(); })))];
+    const doc = parseDoc(S.file), n = unsent(), wait = S.pending.size - n, err = h('p', { className:'error', role:'alert' }), bad = x => { err.textContent = x; }, gap = () => h('div', { style:'height:10px' });
+    const stay = h('input', { type:'checkbox', checked:S.stay, onchange:async () => { S.stay = stay.checked; try { await store.put({ key:S.stay ? S.k : null }); toast(S.stay ? `Stays unlocked on this ${DEVICE}` : 'Asks for the password again'); } catch (e) { toast(fail(e)); } } });
+    const byHand = [chooser('Get the latest file', 'wide', bad), gap(), btn('Save my changes to Drive', 'wide' + (n ? ' primary' : ''), toDrive),
+      h('p', { className:'small soft', style:'margin-top:12px' }, S.pending.size ? [n && `${plural(n, 'change')} only on this ${DEVICE}.`, wait > 0 && `${plural(wait, 'change')} saved to Drive, not yet in your file. ${APP[0].toUpperCase() + APP.slice(1)} adds ${wait === 1 ? 'it' : 'them'} when it is open; then get the latest file.`].filter(Boolean).join(' ') : 'Everything you changed here is in the shared file.')];
+    const shared = folder.dir ? [h('p', { className:'soft', style:'margin-bottom:12px' }, folder.ready ? `Connected with the folder “${folder.dir.name}”. New entries arrive by themselves, and yours are saved there at once. ${APP[0].toUpperCase() + APP.slice(1)} adds them to the shared file while it is open.` : 'The browser needs your OK to use the Drive folder again.'), err,
+        btn(folder.ready ? 'Check now' : 'Connect', folder.ready ? 'wide' : 'primary wide', () => folder.connect()), gap(), btn('Stop using the folder', 'wide', () => folder.leave())]
+      : [h('p', { className:'soft', style:'margin-bottom:12px' }, `You have the file from ${moment(doc.saved)}.`), err,
+        canFolder && [h('p', { className:'soft', style:'margin-bottom:12px' }, 'This browser can use the Drive folder directly. Then nothing has to be chosen or saved by hand.'), folderBtn('Connect the folder', 'primary wide', bad), gap()], byHand];
+    return [h('div', { className:'cols even' }, h('div', null, card('Shared file', null, shared)), h('div', null,
+      card('Khatabook', null, h('p', { className:'soft', style:'margin-bottom:12px' }, KB_HOW + ' Only what is new is added.'), btn('Import Khatabook PDFs', 'wide', openImport, 'import')),
+      card(`This ${DEVICE}`, null, installer && [h('p', { className:'soft', style:'margin-bottom:12px' }, 'As an app, it has its own window and icon.'), btn('Install as an app', 'wide', async () => { const p = installer; installer = null; await p.prompt(); render(); }), gap()],
+        h('label', { className:'switch', style:'margin-top:6px' }, stay, h('span', null, 'Stay unlocked', h('span', { className:'soft small', style:'display:block' }, 'Otherwise it locks after five minutes without use and when it is closed.'))),
+        btn('Lock now', 'wide', () => lock()), gap(), btn(`Remove everything from this ${PC ? 'browser' : DEVICE}`, 'wide danger', () => ask(`Remove everything from this ${PC ? 'browser' : DEVICE}?`, (S.pending.size ? `${plural(S.pending.size, 'change')} made here ${S.pending.size === 1 ? 'is' : 'are'} not in the shared file yet${n ? ' and will be lost' : ''}. ` : '') + 'The files in Google Drive stay.', 'Remove', async () => { try { await store.put({ file:null, mine:null, key:null, count:0, dir:null, myfile:null }); } catch (e) { return toast(fail(e)); } location.reload(); })))))];
   },
 };
 
@@ -1137,12 +1300,12 @@ function openPerson(p, name, then) {
 }
 
 /* ============================================================ Khatabook */
-const PDF = '6.5.438';
+const PDF = '6.5.438', KB_HOW = PC ? 'In Khatabook, download a report as PDF. Then choose it here.' : `In Khatabook, open a report or a customer’s statement, download it as PDF and ${IOS ? 'choose “Save to Files”' : 'save it'}. Then choose it here.`;
 async function readPdf(file) {
   const lib = await Promise.race([import(`./pdf-${PDF}.min.mjs`), new Promise((_, no) => setTimeout(no, 30000))]).catch(() => { throw Error('The PDF reader could not be loaded. Check the internet connection and try again.'); });
   lib.GlobalWorkerOptions.workerSrc = `./pdf-worker-${PDF}.min.mjs`;
   const task = lib.getDocument({ data:new Uint8Array(await file.arrayBuffer()), isEvalSupported:false, useWorkerFetch:false, useWasm:false, verbosity:0 }), pages = [];
-  let doc; try { doc = await task.promise; } catch (e) { throw Error(e && e.name === 'PasswordException' ? 'This PDF is locked with a password. Import it on your computer.' : 'This file could not be opened as a PDF.'); }
+  let doc; try { doc = await task.promise; } catch (e) { throw Error(e && e.name === 'PasswordException' ? 'This PDF is locked with a password. Import it in the app for Windows or Mac.' : 'This file could not be opened as a PDF.'); }
   try {
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n), H = page.view[3], text = await page.getTextContent(), ops = await page.getOperatorList(), lines = [], O = lib.OPS;
@@ -1169,8 +1332,8 @@ function openImport() {
     out.replaceChildren(h('p', { className:'none' }, 'Reading…')); dirty = false;
     const good = [], bad = [];
     for (const f of files) { try { const r = C.parseReport(await readPdf(f));
-        if (!r.layout) bad.push([f.name, 'This is not a Khatabook report. Bank statements and Excel files can be imported on your computer.']);
-        else if (r.problems.length) bad.push([f.name, `It could not be read completely, so nothing of it is added. ${r.problems[0]} Try it on your computer.`]); else good.push(r); }
+        if (!r.layout) bad.push([f.name, 'This is not a Khatabook report. Bank statements and Excel files can be imported in the app for Windows or Mac.']);
+        else if (r.problems.length) bad.push([f.name, `It could not be read completely, so nothing of it is added. ${r.problems[0]} Try it in the app for Windows or Mac.`]); else good.push(r); }
       catch (e) { bad.push([f.name, fail(e)]); } }
     if (!S.k) return;
     const plan = good.length ? C.importReports(S.rows, good, Date.now()) : { rows:[], files:[], people:[], checks:[] }, added = plan.files.reduce((n, f) => n + f.added, 0), wrong = plan.checks.filter(c => !c[0]), lists = good.some(r => r.layout === 'list');
@@ -1185,39 +1348,48 @@ function openImport() {
       plan.rows.length ? go : good.length ? h('p', { className:'none' }, 'Nothing new: all of it is here already.') : '');
     dirty = false;
   }, 'application/pdf,.pdf', true);
-  openSheet('Import from Khatabook', h('p', { className:'soft', style:'margin-bottom:14px' }, 'In Khatabook, open a report or a customer’s statement, download it as PDF and choose “Save to Files”. Several files at once are fine.'), btn('Choose PDF files', 'primary wide', () => pick.click(), 'import'), pick, h('div', { style:'height:16px' }), out);
+  openSheet('Import from Khatabook', h('p', { className:'soft', style:'margin-bottom:14px' }, KB_HOW + ' Several files at once are fine.'), btn('Choose PDF files', 'primary wide', () => pick.click(), 'import'), pick, h('div', { style:'height:16px' }), out);
 }
 
-/* ============================================================ to Drive */
+/* ============================================================ to Drive, by hand */
 async function toDrive() {
   if (!S.pending.size) return toast('Nothing to save: the shared file has all of it');
-  const d = new Date(), p = n => String(n).padStart(2, '0'), name = `phone-changes-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.vault.txt`;
-  const file = new File([S.mine], name, { type:'text/plain' }), rows = [...S.pending.values()];
-  const done = async text => { S.sent = Object.fromEntries(rows.map(r => [r.i, r.t])); try { await persist(); } catch (e) { toast(fail(e)); } render(); toast(text); };
-  if (navigator.canShare && navigator.canShare({ files:[file] }) && matchMedia('(pointer:coarse)').matches) {
+  const name = changesName(), file = new File([S.mine], name, { type:'text/plain' }), rows = [...S.pending.values()], adds = `${APP[0].toUpperCase() + APP.slice(1)} adds the changes while it is open.`;
+  const done = async text => { await alone(async () => { S.sent = Object.fromEntries(rows.map(r => [r.i, r.t])); await persist(); }).catch(e => toast(fail(e))); render(); toast(text); };
+  if (navigator.canShare && navigator.canShare({ files:[file] }) && !PC) {
     try { await navigator.share({ files:[file] }); } catch (e) { if (e && e.name === 'AbortError') return; return toast(`It could not be saved (${fail(e)}).`); }
-    return ask('Is it in the Expense Tracker folder?', 'It has to be in the Google Drive folder that also holds expenses.vault. Your computer adds the changes while Expense Tracker is open there.', 'Yes, saved there', () => done('Saved. Your computer adds it.'), false);
+    return ask('Is it in the Expense Tracker folder?', `It has to be in the Google Drive folder that also holds ${MAIN}. ${adds}`, 'Yes, saved there', () => done('Saved. The app adds it.'), false);
   }
   const a = h('a', { href:URL.createObjectURL(file), download:name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  ask('Put the file in the Expense Tracker folder', `${name} was downloaded. Move it to the Google Drive folder that also holds expenses.vault.`, 'Done', () => done('Your computer adds it.'), false);
+  ask('Put the file in the Expense Tracker folder', `${name} was downloaded. Move it to the Google Drive folder that also holds ${MAIN}. ${adds}`, 'Done', () => done('The app adds it.'), false);
 }
 
 /* ============================================================ start */
 ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(t => addEventListener(t, () => { if (Date.now() - S.touched < LOCK_MS) S.touched = Date.now(); }, { passive:true, capture:true }));
 const idle = () => { if (S.k && !S.stay && Date.now() - S.touched >= LOCK_MS) lock('Locked after five minutes without use.'); };
 setInterval(idle, 5000);
-let day = today();
-document.addEventListener('visibilitychange', () => { idle(); if (!document.hidden && S.k && day !== today()) { day = today(); if (!$('sheet').open) render(); } });
-(async () => {
-  history.replaceState({ n:0 }, '');
-  if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+let day = today(), installer = null;
+document.addEventListener('visibilitychange', () => { idle(); if (document.hidden || !S.k) return; folder.sync(); if (day !== today()) { day = today(); if (!$('sheet').open) render(); } });
+addEventListener('focus', () => folder.sync());
+setInterval(() => { if (!document.hidden) folder.sync(); }, 15000);
+addEventListener('beforeinstallprompt', e => { installer = e; const v = S.sub[S.sub.length - 1]; if (S.k && v && v.type === 'settings' && !$('sheet').open) render(); });
+addEventListener('appinstalled', () => { installer = null; });
+async function begin(steal) {
+  let free = await only(steal);
+  for (let i = 0; !free && i < 5; i++) { await new Promise(ok => setTimeout(ok, 200)); free = await only(); }     // the page that was just reloaded lets go
+  if (!free) return elsewhere();
   let key;
-  try { S.file = await store.get('file') || null; S.mine = await store.get('mine') || null; key = await store.get('key'); } catch (e) { return gateOpen(`The iPhone’s storage could not be opened (${fail(e)}). In a private tab nothing can be kept.`); }
+  try { S.file = await store.get('file') || null; S.mine = await store.get('mine') || null; key = await store.get('key'); S.count = await store.get('count') ?? (S.mine ? 1 : 0); folder.dir = canFolder && await store.get('dir') || null; folder.mine = await store.get('myfile') || ''; }
+  catch (e) { return gateOpen(`This browser’s storage could not be opened (${fail(e)}). In a private window nothing can be kept.`); }
+  if (folder.dir) await folder.allow(false).catch(() => {});
   if (!S.file) return gateOpen();
-  if (key && sameKey(key, parseDoc(S.file))) { S.stay = true; try { return await enter(key, S.file); } catch { S.k = null; S.stay = false; } }
+  if (key && sameKey(key, parseDoc(S.file))) { S.stay = true; try { await enter(key, S.file); S.touched = Date.now(); gateDone(); render(); return folder.sync(); } catch { S.k = null; S.stay = false; } }
   gateUnlock(S.file);
-})();
+}
+history.replaceState({ n:0 }, '');
+if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+begin();
 </script>
 </body>
 </html>

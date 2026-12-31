@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- The page may not send anything anywhere: it can only load its own files. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Expenses">
+<meta name="theme-color" content="#F3F4F7" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0E0E10" media="(prefers-color-scheme:dark)">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Expense Tracker</title>
+<style>
+:root{
+  --bg:#F3F4F7; --surface:#fff; --raised:#E9ECF2; --border:#E2E5EB; --field:#CDD2DC; --ink:#141B2D; --soft:#586174; --faint:#6E778B;
+  --primary:#16233F; --on-primary:#fff; --hero:#16233F; --hero-soft:#B9C3D8; --accent:#F2A51A; --good:#0A7338; --good-bg:#E5F4EB; --bad:#BE2F39; --bad-bg:#FBEAEB;
+  --warn:#875600; --warn-bg:#FFF3D9; --info:#1F62B4; --grid:#E7E7E7; --axis:#C2C2C2; --shade:rgb(20 27 45/.42);
+  --s0:#257de0; --s1:#f47230; --s2:#00b894; --s3:#f2a600; --s4:#ee7fac; --s5:#008a17; --s6:#6a4ce2;
+  --bar:calc(62px + env(safe-area-inset-bottom)); color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0E0E10; --surface:#191919; --raised:#2A2A2D; --border:#2D2D30; --field:#46464B; --ink:#EFEFEF; --soft:#ABABB0; --faint:#919198;
+  --primary:#F2A51A; --on-primary:#1D1400; --hero:#17233D; --hero-soft:#A7B1C6; --good:#53C586; --good-bg:#17301F; --bad:#F27A80; --bad-bg:#391B1E;
+  --warn:#F5BE55; --warn-bg:#362A10; --info:#6AABF1; --grid:#303030; --axis:#474747; --shade:rgb(0 0 0/.6);
+  --s0:#338ced; --s1:#e76624; --s2:#00a888; --s3:#d28e05; --s4:#e24d8b; --s5:#0aac23; --s6:#9887ef; color-scheme:dark;
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,"Noto Sans Malayalam","Noto Sans Devanagari",sans-serif;overflow-wrap:anywhere}
+h1,h2,h3,p,ul{margin:0;padding:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums}
+.soft{color:var(--soft)} .faint{color:var(--faint)} .small{font-size:14px}
+.good{color:var(--good)} .bad{color:var(--bad)}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 16px;border-radius:12px;font-weight:600;background:var(--surface);border:1px solid var(--field)}
+.btn:active{background:var(--raised)} .btn:disabled{opacity:.5}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.btn.gave{background:var(--bad-bg);border-color:transparent;color:var(--bad)} .btn.got{background:var(--good-bg);border-color:transparent;color:var(--good)}
+.btn.danger{color:var(--bad)} .btn.wide{width:100%}
+.link{color:var(--info);font-weight:600;min-height:44px;padding:0 4px}
+.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--ink);flex:none}
+.icon:active{background:var(--raised)}
+
+#gate{min-height:100dvh;display:grid;place-items:center;padding:28px 22px calc(28px + env(safe-area-inset-bottom))}
+#gate>div{width:100%;max-width:400px}
+#gate img{width:72px;height:72px;border-radius:17px;display:block;margin-bottom:20px}
+#gate h1{font-size:27px;line-height:1.2;margin-bottom:8px}
+#gate p{margin-bottom:18px}
+#gate ol{margin:0 0 20px;padding-left:22px} #gate li{margin-bottom:8px}
+
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:2px;min-height:56px;padding:env(safe-area-inset-top) 8px 0 16px;background:var(--bg)}
+header h1{font-size:23px;line-height:1.4;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header.sub{padding-left:4px} header.sub h1{font-size:18px}
+main{max-width:640px;margin:0 auto;padding:4px 14px calc(var(--bar) + 22px)}
+nav{position:fixed;inset:auto 0 0;z-index:6;height:var(--bar);padding:0 6px env(safe-area-inset-bottom);display:grid;grid-template-columns:1fr 1fr 68px 1fr 1fr;align-items:center;background:var(--surface);border-top:1px solid var(--border)}
+nav button{display:grid;justify-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--faint);min-height:52px;align-content:center}
+nav button[aria-current=page]{color:var(--ink)}
+nav button[aria-current=page] svg{stroke-width:2.4}
+nav .add{width:54px;height:54px;min-height:0;border-radius:50%;background:var(--accent);color:#1D1400;justify-self:center;margin-top:-20px;border:4px solid var(--bg)}
+nav .add svg{width:26px;height:26px;stroke-width:2.4}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.card>h2,.card>.row>h2{font-size:16px}
+.card>.row:first-child{min-height:36px;margin-bottom:6px;justify-content:space-between}
+.card.list{padding-bottom:4px}
+.hero{background:var(--hero);border-color:var(--hero);color:#fff}
+.hero .soft{color:var(--hero-soft)}
+.hero .big{font-size:36px;font-weight:650;line-height:1.15;letter-spacing:-.5px}
+.hero dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:14px 0 0;padding-top:12px;border-top:1px solid rgb(255 255 255/.16)}
+.hero dt{font-size:13px;color:var(--hero-soft)} .hero dd{margin:0;font-weight:600}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.tiles .card{margin:0;padding:12px 14px;text-align:left;width:100%;display:block}
+.tiles b{display:block;font-size:20px;line-height:1.3}
+#banner{display:flex;align-items:center;gap:12px;background:var(--warn-bg);color:var(--warn);border-radius:14px;padding:10px 10px 10px 14px;margin-bottom:12px;font-size:15px}
+#banner .btn{min-height:40px;padding:6px 12px;background:var(--warn);color:var(--warn-bg);border:0;flex:none}
+
+.items{list-style:none}
+.items li+li{border-top:1px solid var(--border)}
+.items .it{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 0;text-align:left}
+.items b{display:block;font-weight:600} .items .end{text-align:right;flex:none;max-width:52%}
+.items .end b{white-space:nowrap}
+.items .sub{display:block;font-size:14px;color:var(--soft);line-height:1.35}
+.day{font-size:14px;font-weight:600;color:var(--soft);padding:14px 2px 2px}
+.day:first-child{padding-top:4px}
+.ava{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:600;font-size:15px;color:#fff;background-size:cover;background-position:center}
+.ava.big{width:64px;height:64px;font-size:22px}
+.none{color:var(--soft);padding:22px 4px;text-align:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+
+.seg{display:flex;background:var(--raised);border-radius:11px;padding:3px;gap:2px}
+.seg button{flex:1;min-height:36px;padding:4px 8px;border-radius:9px;font-size:14px;font-weight:600;color:var(--soft);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.14)}
+.seg.scroll{overflow-x:auto;scrollbar-width:none} .seg.scroll button{flex:1 0 auto;padding:4px 7px}
+label.f{display:block;margin-bottom:14px} label.f>span,.f>.cap{display:block;font-size:14px;font-weight:600;color:var(--soft);margin-bottom:5px}
+input:not([type=checkbox]),select,textarea{width:100%;min-height:48px;border:1px solid var(--field);border-radius:12px;background:var(--surface);padding:10px 13px;-webkit-appearance:none;appearance:none}
+input::-webkit-date-and-time-value{text-align:left} input[type=date]{min-width:0}
+input:focus,select:focus{border-color:var(--info);outline:0}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237C8598' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:18px;padding-right:34px;text-overflow:ellipsis}
+.amount{position:relative} .amount span{position:absolute;left:15px;top:50%;transform:translateY(-50%);font-size:26px;font-weight:600;color:var(--soft)}
+.amount input{font-size:28px;font-weight:650;padding-left:42px;min-height:62px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.filters{display:grid;gap:8px;margin-bottom:12px} .filters select{min-height:42px;padding-top:7px;padding-bottom:7px;font-size:15px}
+.picks{border:1px solid var(--field);border-radius:12px;margin-top:6px;overflow:hidden;background:var(--surface)}
+.picks button{display:block;width:100%;text-align:left;padding:11px 13px;min-height:46px} .picks button+button{border-top:1px solid var(--border)}
+.switch{display:flex;gap:12px;align-items:flex-start;margin:0 0 18px} .switch input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--info);flex:none}
+.error{color:var(--bad);min-height:1.4em;margin:0 0 10px;font-weight:500} .error:empty{display:none}
+.hint{font-size:14px;color:var(--soft);margin:-6px 0 14px}
+
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:100%;max-width:640px;margin:auto auto 0;border-radius:20px 20px 0 0;max-height:94dvh;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:var(--shade)}
+dialog .head{position:sticky;top:0;z-index:2;display:flex;align-items:center;background:var(--bg);padding:8px 6px 6px 18px} dialog .head h2{flex:1;font-size:19px;min-width:0;outline:0}
+dialog .body{padding:6px 18px calc(20px + env(safe-area-inset-bottom))}
+#ask{max-width:min(400px,calc(100vw - 36px));margin:auto;border-radius:18px;background:var(--surface)} #ask .body{padding:22px 20px 18px} #ask h2{font-size:18px;margin-bottom:8px} #ask .two{margin-top:20px}
+#toast{position:fixed;z-index:9;left:50%;bottom:calc(var(--bar) + 18px);transform:translate(-50%,12px);display:flex;align-items:center;gap:14px;background:#1B2438;color:#fff;padding:12px 16px;border-radius:12px;width:max-content;max-width:calc(100vw - 28px);opacity:0;pointer-events:none;transition:opacity .16s,transform .16s}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto} #toast button{color:#FFC24D;font-weight:700;min-height:30px;padding:0 4px;flex:none}
+@media (prefers-color-scheme:dark){#toast{background:#3A3A40}}
+.chart{display:block;width:100%;touch-action:manipulation} .chart text{font-size:12px;fill:var(--soft)} .chart .hit{fill:transparent;cursor:pointer} .chart g:active .hit{fill:var(--raised)}
+.legend{display:flex;gap:16px;font-size:14px;color:var(--soft);margin:10px 0 2px}
+.bars{display:grid;grid-template-columns:minmax(70px,36%) 1fr auto;gap:9px 10px;align-items:center;font-size:15px} .bars i{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--s0);min-width:2px}
+.split{display:flex;gap:2px;height:12px;margin:8px 0 12px} .split i{display:block;border-radius:4px;min-width:4px}
+.keys{list-style:none;font-size:15px} .keys li{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+@media (min-width:700px){dialog{margin:auto;border-radius:20px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="gate"><div><h1>Expense Tracker</h1><p>If this message stays, the page could not start. Open it in Safari on the iPhone.</p></div></div>
+<div id="app" hidden><header id="head"></header><main id="main"></main><nav id="nav" aria-label="Pages"></nav></div>
+<dialog id="sheet"></dialog><dialog id="ask"></dialog><div id="toast" role="status"></div>
+
+<script>
+/* The iPhone page's arithmetic: the same rules as money.py, db.py, invest.py, parse.py and importer.py.
+   No page and no encryption in here, so tests/test_iphone.py can run it next to the Python code and
+   compare. (Its engine knows no {...spread}, async or TextEncoder: keep to plain functions.)
+
+   Rows are those of sync.py: {i: id, k: kind, t: changed at, ...}, deleted ones have x: 1. */
+'use strict';
+const Core = (() => {
+  const KINDS = { expense:'Expense', income:'Income', gave:'You gave', got:'You got', transfer:'Transfer', opening:'Opening balance' };
+  const TYPES = { fd:['Fixed deposit','deposit',''], rd:['Recurring deposit','deposit',''], mf:['Mutual fund','market','units'], stock:['Stock / ETF','market','shares'],
+    crypto:['Crypto','market','coins'], gold:['Gold / silver','market','grams'], ppf:['PPF / EPF / NPS','balance',''], other:['Other savings','balance',''] };
+  const ACCOUNTS = { cash:'Cash', savings:'Savings account', bank:'Current account', wallet:'Wallet / UPI', card:'Credit card' };
+  const SLOTS = { cash:['Cash & bank',0], fd:['FD & RD',1], rd:['FD & RD',1], mf:['Mutual funds',2], stock:['Stocks',3], crypto:['Crypto',4],
+    gold:['Gold & silver',5], ppf:['PPF & other savings',6], other:['PPF & other savings',6] };
+  const set = (o, more) => Object.assign({}, o, more);
+  const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
+  const tidy = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const nameKey = s => tidy(s).toLowerCase();
+  const phone10 = s => { const d = String(s || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : d; };
+  const round = x => Math.abs(x % 1) === 0.5 ? 2 * Math.round(x / 2) : Math.round(x);      // as Python does
+
+  /* ---------------------------------------------------------------- SHA-256 (for ids) */
+  const K = [], H0 = [];
+  for (let p = 2; K.length < 64; p++) {
+    let prime = true;
+    for (let q = 2; q * q <= p; q++) if (p % q === 0) { prime = false; break; }
+    if (!prime) continue;
+    const part = x => ((x - Math.floor(x)) * 4294967296) | 0;
+    if (H0.length < 8) H0.push(part(Math.sqrt(p)));
+    K.push(part(Math.cbrt(p)));
+  }
+  function sha256(text) {
+    const s = unescape(encodeURIComponent(text)), size = ((s.length + 8 >> 6) + 1) * 16, m = new Int32Array(size), w = new Int32Array(64);
+    for (let i = 0; i < s.length; i++) m[i >> 2] |= s.charCodeAt(i) << 24 - (i & 3) * 8;
+    m[s.length >> 2] |= 128 << 24 - (s.length & 3) * 8;
+    m[size - 1] = s.length * 8;
+    const h = H0.slice(), turn = (x, n) => x >>> n | x << 32 - n;
+    for (let o = 0; o < size; o += 16) {
+      for (let i = 0; i < 64; i++) w[i] = i < 16 ? m[o + i] :
+        (w[i-16] + (turn(w[i-15], 7) ^ turn(w[i-15], 18) ^ w[i-15] >>> 3) + w[i-7] + (turn(w[i-2], 17) ^ turn(w[i-2], 19) ^ w[i-2] >>> 10)) | 0;
+      const v = h.slice();
+      for (let i = 0; i < 64; i++) {
+        const a = v[0], e = v[4];
+        const t1 = (v[7] + (turn(e, 6) ^ turn(e, 11) ^ turn(e, 25)) + (e & v[5] ^ ~e & v[6]) + K[i] + w[i]) | 0;
+        const t2 = ((turn(a, 2) ^ turn(a, 13) ^ turn(a, 22)) + (a & v[1] ^ a & v[2] ^ v[1] & v[2])) | 0;
+        v.pop(); v.unshift((t1 + t2) | 0); v[4] = (v[4] + t1) | 0;
+      }
+      for (let i = 0; i < 8; i++) h[i] = (h[i] + v[i]) | 0;
+    }
+    return h.map(x => ('0000000' + (x >>> 0).toString(16)).slice(-8)).join('');
+  }
+  const short = text => sha256(text).slice(0, 20);
+
+  /* ---------------------------------------------------------------- amounts: whole paise */
+  function group(n) {
+    const s = String(Math.abs(n));
+    return s.length <= 3 ? s : s.slice(0, -3).replace(/\B(?=(\d\d)+$)/g, ',') + ',' + s.slice(-3);
+  }
+  function inr(p, o) {
+    o = o || {};
+    if (p == null) return '–';
+    const a = Math.abs(p), part = a % 100;
+    return (p < 0 ? '−' : o.plus && p > 0 ? '+' : '') + (o.bare ? '' : '₹') + group(Math.floor(a / 100)) + (part || o.full ? '.' + ('0' + part).slice(-2) : '');
+  }
+  function inrShort(p) {
+    const r = Math.abs(p) / 100;
+    for (const u of [[1e7,'Cr'], [1e5,'L'], [1e3,'K']]) if (r >= u[0]) return (p < 0 ? '−' : '') + '₹' + (r / u[0]).toFixed(1).replace(/\.0$/, '') + u[1];
+    return (p < 0 ? '−' : '') + '₹' + r.toFixed(0);
+  }
+  const AMOUNT = /^\(?\s*([-+−]?)\s*(?:₹|rs\.?|inr)?\s*([-+−]?)\s*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*(?:\/-)?\s*\)?\s*(dr|cr)?\.?$/i;
+  function toPaise(value) {
+    const s = String(value == null ? '' : value).replace(/\u00a0/g, ' ').trim(), m = AMOUNT.exec(s);
+    if (!m) return null;
+    const p = m[3].replace(/,/g, '').split('.'), d = ((p[1] || '') + '000').slice(0, 3);
+    const n = Number(p[0] || 0) * 100 + Number(d.slice(0, 2)) + (d[2] >= '5' ? 1 : 0);
+    return /[-−]/.test(m[1] + m[2]) || (s[0] === '(' && s.slice(-1) === ')') ? -n : n;
+  }
+  const toBalance = v => { const p = toPaise(v); return p != null && /cr\.?$/i.test(String(v).trim()) ? -Math.abs(p) : p; };
+
+  /* ---------------------------------------------------------------- dates: '2026-06-05' */
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const two = n => ('0' + n).slice(-2);
+  const make = (y, m, d) => `${y}-${two(m)}-${two(d)}`;
+  const ymd = s => s.split('-').map(Number);
+  const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const dayNumber = s => { const d = ymd(s); return Date.UTC(d[0], d[1] - 1, d[2]) / 864e5; };
+  const fromDay = n => { const d = new Date(n * 864e5); return make(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); };
+  const addDays = (s, n) => fromDay(dayNumber(s) + n);
+  function addMonths(s, n) {
+    const d = ymd(s), m = d[0] * 12 + d[1] - 1 + n, y = Math.floor(m / 12), mm = m % 12 + 1;
+    return make(y, mm, Math.min(d[2], lastDay(y, mm)));
+  }
+  const niceDate = s => { if (!s) return ''; const d = ymd(s); return `${two(d[2])} ${MONTHS[d[1] - 1]} ${d[0]}`; };
+  const monthName = s => { const d = ymd(s); return `${LONG[d[1] - 1]} ${d[0]}`; };
+  const monthEnd = s => { const d = ymd(s); return make(d[0], d[1], lastDay(d[0], d[1])); };
+  const MONTH_RE = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+  const DATE = new RegExp('^(\\d{1,2})[\\s\\-/.]*' + MONTH_RE + "(?:[\\s\\-/.,']+(\\d{4}|\\d{2}))?$", 'i');
+  const HEADING = new RegExp('^(?:\\d{1,2}\\s+)?' + MONTH_RE + "[\\s,']+(\\d{4})\\b", 'i');
+  const monthOf = word => MONTHS.indexOf(word[0].toUpperCase() + word.slice(1, 3).toLowerCase()) + 1;
+  function parseDate(text, year) {
+    const m = DATE.exec(tidy(text));
+    if (!m || !(m[3] || year)) return null;
+    const y = Number(m[3] || year), yy = y < 100 ? y + 2000 : y, mm = monthOf(m[2]), d = Number(m[1]);
+    return d >= 1 && d <= lastDay(yy, mm) ? make(yy, mm, d) : null;
+  }
+  function ranges(today) {
+    const d = ymd(today), first = make(d[0], d[1], 1), last = addMonths(first, -1), fy = d[1] >= 4 ? d[0] : d[0] - 1;
+    const fyName = y => `Financial year ${y}–${two((y + 1) % 100)}`;
+    return [['all','All time',null,null], ['month','This month',first,today], ['last','Last month',last,monthEnd(last)], ['three','Last 3 months',addMonths(first,-2),today],
+      ['year','This year',make(d[0],1,1),today], ['fy',fyName(fy),make(fy,4,1),today], ['last_fy',fyName(fy-1),make(fy-1,4,1),make(fy,3,31)], ['custom','Choose dates…',null,null]];
+  }
+
+  /* ---------------------------------------------------------------- the book */
+  function index(rows) {
+    const b = { by:new Map(), pos:new Map(), category:[], account:[], person:[], holding:[], entry:[], tx:[], period:[] };
+    rows.forEach((r, n) => { b.by.set(r.i, r); b.pos.set(r.i, n); if (!r.x && b[r.k]) b[r.k].push(r); });
+    return b;
+  }
+  /* The file's rows with the phone's own changes over them, each in its old place. Entries added for somebody
+     who was deleted or joined with another person meanwhile go where the computer will put them. */
+  function join(base, pending) {
+    const m = new Map(base.map(r => [r.i, r]));
+    pending.forEach((r, i) => m.set(i, r));
+    pending.forEach((r, i) => {
+      let p = r.person && !r.x ? m.get(r.person) : null;
+      while (p && p.x && p.into && m.has(p.into)) p = m.get(p.into);
+      if (!p) return;
+      if (p.x) m.set(p.i, { i:p.i, k:'person', t:p.t, name:p.name || 'Unknown person', phone:p.phone || '' });
+      if (p.i !== r.person) m.set(i, set(r, { person:p.i }));
+    });
+    return Array.from(m.values());
+  }
+  /* A change is done with when the file has it, or something later. */
+  function stillPending(base, pending) {
+    const t = new Map(base.map(r => [r.i, r.t])), left = new Map();
+    pending.forEach((r, i) => { if (!(t.get(i) >= r.t)) left.set(i, r); });
+    return left;
+  }
+  const get = (b, i) => { const r = i && b.by.get(i); return r && !r.x ? r : null; };
+  const nameOf = (b, i) => { const r = get(b, i); return r ? r.name : ''; };
+  const hidden = e => e.kind === 'opening' && !e.amount;
+  const signed = e => e.kind === 'gave' || e.kind === 'opening' ? e.amount : e.kind === 'got' ? -e.amount : 0;
+  const isExpense = e => e.kind === 'expense' || (e.kind === 'got' && !!e.category);
+  const isIncome = e => e.kind === 'income' || (e.kind === 'gave' && !!e.category);
+  const inOrder = b => (x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : (x.kind !== 'opening') - (y.kind !== 'opening') || b.pos.get(x.i) - b.pos.get(y.i);
+  const within = (e, from, to) => (!from || e.date >= from) && (!to || e.date <= to);
+
+  function people(b) {
+    const m = new Map(b.person.map(p => [p.i, set(p, { balance:0, entries:0, last:'' })]));
+    b.entry.forEach(e => { const p = m.get(e.person); if (!p) return;
+      p.balance += signed(e); if (!hidden(e)) p.entries++; if (e.date > p.last) p.last = e.date; });
+    return Array.from(m.values());
+  }
+  function statement(b, pid) {
+    let run = 0;
+    return b.entry.filter(e => e.person === pid && !hidden(e)).sort(inOrder(b)).map(e => { run += signed(e); return set(e, { signed:signed(e), balance:run }); });
+  }
+  function accounts(b) {
+    const m = new Map(b.account.map(a => [a.i, set(a, { balance:a.opening || 0 })])), add = (i, n) => { const a = m.get(i); if (a) a.balance += n; };
+    b.entry.forEach(e => { if (e.kind !== 'opening') add(e.account, e.kind === 'income' || e.kind === 'got' ? e.amount : -e.amount); add(e.to_account, e.amount); });
+    b.tx.forEach(t => add(t.account, t.kind === 'buy' || t.kind === 'deposit' ? -t.amount : t.amount));
+    return Array.from(m.values()).filter(a => !a.archived);
+  }
+  function totals(b, from, to) {
+    const list = b.entry.filter(e => within(e, from, to)), of = test => sum(list.filter(test), e => e.amount);
+    return { expense:of(isExpense), income:of(isIncome), gave:of(e => e.kind === 'gave'), got:of(e => e.kind === 'got') };
+  }
+  function byCategory(b, from, to) {
+    const m = new Map();
+    b.entry.forEach(e => { if (isExpense(e) && within(e, from, to)) { const n = nameOf(b, e.category) || 'No category'; m.set(n, (m.get(n) || 0) + e.amount); } });
+    return Array.from(m.entries()).sort((x, y) => y[1] - x[1]);
+  }
+  function find(b, f) {
+    const words = nameKey(f.search).split(' ').filter(Boolean);
+    const kinds = { own:['expense','income'], people:['gave','got','opening'] }[f.kind] || (f.kind ? [f.kind] : null);
+    const list = b.entry.filter(e => !hidden(e) && within(e, f.from, f.to) && (!kinds || kinds.indexOf(e.kind) >= 0) && (!f.category || e.category === f.category) &&
+      (!f.account || e.account === f.account || e.to_account === f.account) && words.every(w =>
+        [e.note, nameOf(b, e.category), nameOf(b, e.person), nameOf(b, e.account)].some(x => x && x.toLowerCase().indexOf(w) >= 0) ||
+        (Math.abs(e.amount) / 100).toFixed(2).indexOf(w.replace(/[,₹]/g, '')) >= 0));
+    const old = inOrder(b), big = (x, y) => Math.abs(y.amount) - Math.abs(x.amount) || old(y, x);
+    return list.sort({ old:old, high:big, low:(x, y) => big(y, x) }[f.sort] || ((x, y) => old(y, x)));
+  }
+
+  /* ---------------------------------------------------------------- savings and investments */
+  const EVERY = { quarterly:4, monthly:12, halfyearly:2, yearly:1, payout:0 };
+  const years = (a, b) => Math.max(dayNumber(b) - dayNumber(a), 0) / 365;
+  function fdValue(p, rate, start, end, on, every) {
+    if (end && on > end) on = end;
+    const n = EVERY[every] === undefined ? 4 : EVERY[every];
+    return n ? round(p * Math.pow(1 + rate / 100 / n, n * years(start, on))) : p;
+  }
+  function rdDates(start, end, on) {
+    const out = [];
+    for (let i = 0, d = start; d < end && d <= on; d = addMonths(start, ++i)) out.push(d);
+    return out;
+  }
+  function rdValue(monthly, rate, start, end, on) {
+    if (on > end) on = end;
+    return round(sum(rdDates(start, end, on), d => monthly * Math.pow(1 + rate / 400, 4 * years(d, on))));
+  }
+  function evaluate(h, txs, today) {
+    const o = set(h, { invested:0, current:0, realised:0, units:null, maturity_value:null, days_left:null, status:'', priced:true }), kind = TYPES[h.type][1];
+    const total = kinds => sum(txs.filter(t => kinds.indexOf(t.kind) >= 0), t => t.amount), IN = ['buy','deposit'], OUT = ['sell','withdraw'];
+    if (kind === 'deposit') {
+      const start = h.start_date || today, rate = h.rate || 0, amount = h.principal || 0;
+      let end = h.maturity_date || null;
+      if (h.type === 'rd') {
+        end = end || addMonths(start, 12);
+        o.invested = amount * rdDates(start, end, today).length;
+        o.current = rdValue(amount, rate, start, end, today);
+        o.maturity_value = rdValue(amount, rate, start, end, end);
+      } else {
+        o.invested = amount;
+        o.current = fdValue(amount, rate, start, end, today, h.compounding);
+        o.maturity_value = end ? fdValue(amount, rate, start, end, end, h.compounding) : null;
+      }
+      if (end) { o.days_left = dayNumber(end) - dayNumber(today); o.status = end <= today ? 'Matured' : ''; }
+      if (h.closed) { const taken = total(OUT); o.realised = taken ? taken - o.invested : 0; o.invested = o.current = 0; }
+    } else if (kind === 'market') {
+      let units = 0, cost = 0, last = 0;
+      txs.forEach(t => { const u = t.units || 0;
+        if (t.kind === 'buy') { units += u; cost += t.amount; last = t.price || last; }
+        else if (t.kind === 'sell') { const part = units > 1e-12 ? Math.min(u / units, 1) : 1;
+          o.realised += round(t.amount - cost * part); cost -= cost * part; units = Math.max(units - u, 0); last = t.price || last; }
+        else if (t.kind === 'income') o.realised += t.amount; });
+      if (units < 1e-9) units = 0;
+      const priced = h.price !== undefined && h.price !== null;
+      o.priced = priced; o.units = units; o.invested = round(cost);
+      o.current = priced ? round(units * h.price * 100) : last ? round(units * last * 100) : round(cost);
+    } else {
+      o.invested = total(IN) - total(OUT);
+      if (h.value !== undefined && h.value !== null)
+        o.current = h.value + sum(txs.filter(t => h.value_date && t.date > h.value_date), t => IN.indexOf(t.kind) >= 0 ? t.amount : OUT.indexOf(t.kind) >= 0 ? -t.amount : 0);
+      else { o.current = o.invested; o.priced = false; }
+    }
+    o.gain = o.current - o.invested;
+    o.gain_pct = o.invested > 0 ? o.gain / o.invested * 100 : null;
+    return o;
+  }
+  function holdings(b, today) {
+    const txs = new Map();
+    b.tx.slice().sort(inOrder(b)).forEach(t => { if (!txs.has(t.holding)) txs.set(t.holding, []); txs.get(t.holding).push(t); });
+    return b.holding.filter(h => !h.closed).map(h => evaluate(h, txs.get(h.i) || [], today));
+  }
+  function summary(b, today) {
+    const hs = holdings(b, today), acc = accounts(b), ps = people(b), split = new Map();
+    const s = { holdings:hs, accounts:acc, cash:sum(acc, a => a.balance), invested:sum(hs, h => h.invested), investments:sum(hs, h => h.current),
+      get:sum(ps, p => Math.max(p.balance, 0)), give:sum(ps, p => Math.max(-p.balance, 0)), people:ps };
+    const add = (kind, n) => { const p = SLOTS[kind], x = split.get(p[0]) || [p[0], 0, p[1]]; x[1] += n; split.set(p[0], x); };
+    add('cash', s.cash);
+    hs.forEach(h => add(h.type, h.current));
+    s.split = Array.from(split.values()).sort((x, y) => x[2] - y[2]);
+    s.net = s.cash + s.investments + s.get - s.give;
+    return s;
+  }
+
+  /* ---------------------------------------------------------------- Khatabook's PDFs
+     A page: {items: [{s, x0, x1, y, size}], lines: [{x0, x1, y}]}, y from the top. Every cell of the tables has a
+     line of its own above and below, so a text belongs to the line above it, and that line's place in its
+     row is the column. */
+  function textLines(items) {
+    const lines = [];
+    items.slice().sort((a, b) => a.y - b.y || a.x0 - b.x0).forEach(it => {
+      const l = lines[lines.length - 1];
+      if (l && Math.abs(l.y - it.y) <= 3) l.items.push(it); else lines.push({ y:it.y, items:[it] });
+    });
+    return lines.map(l => { let s = '', end = null;
+      l.items.sort((a, b) => a.x0 - b.x0).forEach(it => { s += (end !== null && it.x0 - end > it.size * 0.2 ? ' ' : '') + it.s; end = it.x1; });
+      return { y:l.y, x:l.items[0].x0, s:tidy(s) }; }).filter(l => l.s);
+  }
+  function tableRows(page) {
+    const at = [];
+    page.lines.slice().sort((a, b) => a.y - b.y).forEach(l => { const g = at[at.length - 1]; if (g && l.y - g.y < 0.4) g.cells.push(l); else at.push({ y:l.y, cells:[l] }); });
+    at.forEach(g => { g.cells.sort((a, b) => a.x0 - b.x0); g.cells = g.cells.filter((c, i) => !i || c.x0 - g.cells[i - 1].x0 > 1); g.texts = g.cells.map(() => []); });
+    const outside = [], has = (g, x) => g.cells.findIndex(c => c.x0 <= x && x <= c.x1);
+    page.items.forEach(it => {
+      const x = (it.x0 + it.x1) / 2;
+      let above = null;
+      for (const g of at) { if (g.y > it.y) break; if (has(g, x) >= 0) above = g; }
+      if (above && at.some(g => g.y > it.y && has(g, x) >= 0)) above.texts[has(above, x)].push(it); else outside.push(it);
+    });
+    const rows = at.filter(g => g.texts.some(t => t.length)).map(g => ({ y:g.y, cells:g.texts.map(t => textLines(t).map(l => l.s).join(' ')) }));
+    const free = textLines(outside);
+    return { rows:rows, free:free, all:rows.concat(free.map(l => ({ y:l.y, cells:[l.s] }))).sort((a, b) => a.y - b.y).map(r => r.cells) };
+  }
+  const HEADS = { date:'date', name:'name', details:'details', debit:'out', credit:'in', balance:'balance', youllget:'get', youllgive:'give' };
+  function header(cells) {
+    const c = {};
+    cells.forEach((s, i) => { const r = HEADS[String(s).toLowerCase().replace(/[^a-z]/g, '')]; if (r && c[r] === undefined) c[r] = i; });
+    return (c.name !== undefined && (c.get !== undefined || c.give !== undefined)) || (c.date !== undefined && (c.out !== undefined || c.in !== undefined)) ? c : null;
+  }
+  function parseReport(pages) {
+    const p = { layout:'', owner:'', person:'', phone:'', from:null, to:null, filter:'', all:false, opening:null, out:null, in:null, closing:null, count:null, generated:null,
+      entries:[], people:[], problems:[] };
+    const tables = pages.map(tableRows), first = pages.length ? textLines(pages[0].items).map(l => l.s) : [], text = first.join('\n');
+    const loose = text + '\n' + tables.map(t => t.free.map(l => l.s).join('\n')).join('\n');
+    if (!/khatabook/i.test(loose)) return p;
+    let m;
+    if ((m = /\((\d{1,2} \w{3,9} \d{4})\s*[-–]\s*(\d{1,2} \w{3,9} \d{4})\)/.exec(text))) { p.from = parseDate(m[1]); p.to = parseDate(m[2]); }
+    if ((m = /As of[^\n)]*?(\d{1,2} \w{3,9} \d{4})/i.exec(text))) p.to = parseDate(m[1]);
+    if ((m = /No\. of (?:Entries|Customers)\s*:\s*([\d,]+)\s*(?:\(([^)]*)\))?/i.exec(text))) {
+      p.count = Number(m[1].replace(/,/g, '')); p.filter = (m[2] || '').trim().toLowerCase(); p.all = p.filter === 'all'; }
+    if ((m = /Report Generated\s*:.*?(\d{1,2} \w{3}\s?'?\s?\d{2,4})\s*$/im.exec(loose))) p.generated = parseDate(m[1].replace("'", ' '));
+    for (let i = 1; i < Math.min(first.length, 20); i++) {
+      if (/Statement$/.test(first[i])) { p.owner = first[0]; p.person = first.slice(1, i + 1).join(' ').replace(/\s*Statement$/, '').trim(); break; }
+      if (first[i] === 'Customer List Report') { p.owner = first[0]; break; }
+    }
+    if (p.person.toLowerCase() === 'account') p.person = '';
+    if (p.person && (m = /^Phone Number\s*:\s*([+\d][\d\- ]+)/im.exec(text))) p.phone = m[1].trim();
+    const names = { 'opening balance':'opening', 'total debit':'out', 'total credit':'in', 'net balance':'closing', "you'll get":'out', "you'll give":'in' };
+    for (let i = 0; i + 1 < first.length; i++) {
+      const labels = first[i].replace(/’/g, "'").match(/Opening Balance|Total Debit|Total Credit|Net Balance|You'll Get|You'll Give/gi) || [];
+      const values = first[i + 1].match(/[-−]?\s*₹\s*[-−]?[\d,]+(?:\.\d+)?\s*(?:dr|cr)?/gi) || [];
+      if (labels.length >= 3 && labels.length === values.length) { labels.forEach((l, n) => { p[names[l.toLowerCase()]] = toBalance(values[n].trim()); }); break; }
+    }
+    const rows = [].concat.apply([], tables.map(t => t.all)), start = rows.findIndex(header);
+    if (start < 0) return p;
+    const cols = header(rows[start]);
+    p.layout = cols.name !== undefined && (cols.get !== undefined || cols.give !== undefined) ? 'list' : cols.name !== undefined ? 'ledger' : p.person ? 'statement' : '';
+    if (p.layout === 'list') readList(p, rows.slice(start + 1), cols); else if (p.layout) readEntries(p, rows.slice(start + 1), cols);
+    return p;
+  }
+  const cell = (row, i) => i === undefined || i >= row.length ? '' : row[i];
+  function readList(p, rows, cols) {
+    rows.forEach(row => {
+      if (header(row)) return;
+      const name = tidy(cell(row, cols.name)), get = toPaise(cell(row, cols.get)), give = toPaise(cell(row, cols.give));
+      if (!name || (get === null && give === null) || /^(grand |sub ?)?total:?$/i.test(name)) return;
+      const phone = tidy(cell(row, cols.details));
+      p.people.push({ name:name, phone:/^[+\d][\d\- ]{5,}$/.test(phone) ? phone : '', balance:(get || 0) - (give || 0) });
+    });
+    const get = sum(p.people, x => Math.max(x.balance, 0)), give = sum(p.people, x => Math.max(-x.balance, 0));
+    if (p.count !== null && p.count !== p.people.length) p.problems.push(`${p.people.length} of ${p.count} people could be read.`);
+    if (p.out !== null && p.in !== null && (get !== Math.abs(p.out) || give !== Math.abs(p.in))) p.problems.push('The balances do not add up to the totals in the file.');
+    if (!p.people.length) p.problems.push('No people were found in this list.');
+  }
+  function readEntries(p, rows, cols) {
+    let heading = null, run = p.opening || 0, last = null, off = 0;
+    rows.forEach(row => {
+      const filled = row.filter(Boolean);
+      if (!filled.length) return;
+      const again = header(row);
+      if (again) { cols = set(cols, again); return; }
+      const raw = cell(row, cols.date), out = toPaise(cell(row, cols.out)), into = toPaise(cell(row, cols.in));
+      const m = HEADING.exec(filled[0]);
+      if (m && !out && !into) { heading = [Number(m[2]), monthOf(m[1])]; return; }
+      if (/\btotal\b/i.test(filled[0]) && !parseDate(raw, 2024)) return;
+      if (row.length === 1) return;
+      let date = parseDate(raw) || (parseDate(raw, 2024) ? withYear(raw, heading, p) : null);
+      if (!date && !raw && (out || into)) date = last;
+      if (!date) { if (out || into) p.problems.push('No date: ' + filled.join(' | ').slice(0, 120)); return; }
+      last = date;
+      const person = tidy(cell(row, cols.name)) || p.person, details = tidy(cell(row, cols.details)), parts = [];
+      if (out) parts.push(out > 0 ? ['gave', out] : ['got', -out]);
+      if (into) parts.push(into > 0 ? ['got', into] : ['gave', -into]);
+      if (!parts.length || !person) { p.problems.push((person ? 'No amount: ' : 'No name: ') + filled.join(' | ').slice(0, 120)); return; }
+      parts.forEach(x => { p.entries.push({ date:date, kind:x[0], amount:x[1], details:details, person:person, phone:p.phone }); run += x[0] === 'gave' ? x[1] : -x[1]; });
+      const shown = toBalance(cell(row, cols.balance));
+      if (p.layout === 'statement' && shown !== null && shown !== run) off++;
+    });
+    const out = sum(p.entries, e => e.kind === 'gave' ? e.amount : 0), got = sum(p.entries, e => e.kind === 'got' ? e.amount : 0);
+    if (off) p.problems.push(`${off} rows do not add up to the balance printed next to them.`);
+    if (p.count !== null && p.count !== p.entries.length) p.problems.push(`${p.entries.length} of ${p.count} entries could be read.`);
+    if (p.out !== null && p.in !== null && (out !== p.out || got !== p.in)) p.problems.push('The entries do not add up to the totals in the file.');
+    if (p.closing !== null && (p.opening || 0) + out - got !== p.closing) p.problems.push('The entries do not lead to the balance in the file.');
+  }
+  function withYear(raw, heading, p) {
+    if (heading) { const d = parseDate(raw, heading[0]); if (d && ymd(d)[1] === heading[1]) return d; }
+    if (p.from && p.to) for (let y = ymd(p.from)[0]; y <= ymd(p.to)[0]; y++) { const d = parseDate(raw, y); if (d && d >= p.from && d <= p.to) return d; }
+    return p.from && !heading ? parseDate(raw, ymd(p.from)[0]) : null;
+  }
+
+  /* ---------------------------------------------------------------- taking a report over (importer.py)
+     -> {rows: what changes, files: [{added, known, linked}], people: new ones, checks: [[fits, text]]} */
+  const same = (a, b) => { const keys = o => Object.keys(o).filter(k => k !== 't' && o[k] !== '' && o[k] != null);
+    return a && !a.x && keys(a).length === keys(b).length && keys(b).every(k => a[k] === b[k]); };
+  function importReports(rows, reports, now) {
+    const all = new Map(rows.map(r => [r.i, r])), before = new Map(all), changed = new Map(), of = new Map(), made = [];
+    const mine = pid => { if (!of.has(pid)) of.set(pid, new Set()); return of.get(pid); };
+    const listed = new Map();                                   // the newest customer list's row for each person
+    rows.forEach(r => { if (r.k === 'entry' && !r.x && r.person) mine(r.person).add(r.i); if (r.k === 'list' && !r.x) listed.set(r.person, r); });
+    function put(uid, fields) {
+      const old = before.get(uid), here = all.get(uid), r = set(here && !here.x ? here : {}, fields);
+      r.i = uid;
+      if (same(here, r)) return;
+      r.t = Math.max(now, old ? old.t + 1 : 0);
+      all.set(uid, r);
+      changed.set(uid, r);
+      if (r.k === 'entry' && r.person) mine(r.person).add(uid);
+    }
+    function drop(uid) {
+      const r = all.get(uid), old = before.get(uid);
+      mine(r.person).delete(uid);
+      all.set(uid, { i:uid, k:r.k, t:Math.max(now, r.t + 1), x:1 });
+      if (old && !old.x) changed.set(uid, all.get(uid)); else { changed.delete(uid); if (old) all.set(uid, old); else all.delete(uid); }
+    }
+    const free = uid => { const r = all.get(uid); return !r || !!r.x; };
+    const entries = pid => Array.from(mine(pid)).map(i => all.get(i));
+    const living = kind => Array.from(all.values()).filter(r => r.k === kind && !r.x);
+    function entryId(pid, key) { for (let n = 1; ; n++) { const uid = 'e:' + short(`${pid}|${key}|${n}`); if (free(uid)) return uid; } }
+    const memo = new Map();
+    function person(name, phone) {
+      const key = name + '\n' + phone;
+      if (memo.has(key)) return memo.get(key);
+      const list = living('person'), p10 = phone10(phone);
+      const r = (p10 && list.find(x => phone10(x.phone) === p10)) || list.find(x => nameKey(x.name) === nameKey(name) && !(p10 && phone10(x.phone)));
+      let uid = r && r.i;
+      if (!r) {
+        uid = 'p:' + (p10 || nameKey(name));
+        if (!free(uid)) uid += '#' + short(uid + now + made.length).slice(0, 8);
+        put(uid, phone ? { k:'person', name:name, phone:phone } : { k:'person', name:name });
+        made.push(uid);
+      } else if (phone && !r.phone) put(uid, { phone:phone });
+      memo.set(key, uid);
+      return uid;
+    }
+    const body = key => key.slice(key.indexOf('|') + 1);
+    const count = (m, k) => { m.set(k, (m.get(k) || 0) + 1); return m.get(k); };
+    const touched = new Set(), files = [];
+
+    reports.slice().sort((a, b) => (a.layout === 'list') - (b.layout === 'list')).forEach(p => {
+      const res = { report:p, added:0, known:0, linked:0 }, had = new Map(), seen = new Map();
+      files.push(res);
+      p.entries.forEach(e => {
+        const pid = person(e.person, e.phone);
+        touched.add(pid);
+        if (!had.has(pid)) {
+          const h = { keys:new Map(), hand:new Map() };
+          entries(pid).forEach(x => { if (x.key) count(h.keys, body(x.key)); else { const k = `${x.date}|${x.kind}|${x.amount}`; h.hand.set(k, (h.hand.get(k) || []).concat(x.i)); } });
+          had.set(pid, h);
+          seen.set(pid, new Map());
+        }
+        const h = had.get(pid), key = `kb|${e.date}|${e.kind}|${e.amount}|${nameKey(e.details)}`, hand = h.hand.get(`${e.date}|${e.kind}|${e.amount}`);
+        if (count(seen.get(pid), body(key)) <= (h.keys.get(body(key)) || 0)) { res.known++; return; }
+        if (hand && hand.length) { put(hand.shift(), { key:key }); res.linked++; return; }       // typed in by hand before: that entry is this one
+        put(entryId(pid, key), { k:'entry', date:e.date, kind:e.kind, amount:e.amount, person:pid, note:e.details, key:key });
+        res.added++;
+      });
+      if (p.layout === 'statement') {
+        const pid = person(p.person, p.phone);
+        touched.add(pid);
+        if (p.from && p.opening !== null) {
+          entries(pid).filter(x => (x.key || '').indexOf('kbopen|') === 0 && x.date === p.from).forEach(x => drop(x.i));
+          put(entryId(pid, 'kbopen|' + p.from), { k:'entry', date:p.from, kind:'opening', amount:0, person:pid, note:'Opening balance', key:'kbopen|' + p.opening });
+        }
+      }
+      if (p.layout !== 'list' && p.from && p.to) {
+        const end = p.all && p.generated && p.generated > p.to ? p.generated : p.to, pid = p.layout === 'statement' ? person(p.person, p.phone) : null;
+        const uid = 'k:' + short(`${pid || 'None'}|${p.from}|${end}`), f = { k:'period', date_from:p.from, date_to:end };
+        if (pid) f.person = pid;
+        put(uid, f);
+      }
+      p.people.forEach(x => {
+        const pid = person(x.name, x.phone), old = listed.get(pid), uid = `l:${pid}|${p.to}`;
+        if (old && old.date > p.to) return;                     // an older list must not replace a newer one
+        if (old && old.i !== uid) drop(old.i);
+        put(uid, { k:'list', person:pid, date:p.to, balance:x.balance });
+        listed.set(pid, all.get(uid));
+        touched.add(pid);
+      });
+    });
+
+    function kbSum(pid, until, earlier, lists) {
+      return sum(entries(pid), r => {
+        const key = r.key || '';
+        let date = r.date, n = r.amount;
+        if (key.indexOf('kb|') === 0) { const k = key.split('|'); date = k[1]; n = k[2] === 'got' ? -Number(k[3]) : Number(k[3]); }
+        else if (key.indexOf('kbopen|') !== 0 && !(lists && key === 'kblist')) return 0;
+        return (!until || date <= until) && (!earlier || date < earlier) ? n : 0;
+      });
+    }
+    function rebalance(pid) {
+      const list = listed.get(pid), until = list ? list.date : null;
+      const anchors = entries(pid).filter(x => (x.key || '').indexOf('kbopen|') === 0).sort((a, b) => a.date < b.date ? -1 : 1);
+      const openings = after => anchors.forEach(a => { if ((until !== null && a.date > until) === after)
+        put(a.i, { amount:Number(a.key.split('|')[1]) - kbSum(pid, null, a.date, after) }); });
+      openings(false);
+      if (list) {
+        const need = list.balance - kbSum(pid, until), left = entries(pid).find(x => x.key === 'kblist');
+        const starts = living('period').filter(x => (!x.person || x.person === pid) && x.date_from <= until && x.date_to >= until).map(x => x.date_from).sort();
+        const first = entries(pid).filter(x => (x.key || '').indexOf('kb|') === 0).map(x => x.date).sort()[0];
+        const date = starts.length ? (first && first < starts[0] ? first : starts[0]) : until;
+        const note = starts.length ? `Balance from before ${niceDate(date)} (Khatabook)` : `Khatabook balance on ${niceDate(until)}`;
+        put(left ? left.i : entryId(pid, 'kblist'), { k:'entry', date:date, kind:'opening', amount:need, person:pid, key:'kblist', note:note });
+      }
+      openings(true);
+    }
+    listed.forEach((_, pid) => touched.add(pid));
+    touched.forEach(rebalance);
+
+    const checks = [];
+    reports.forEach(p => {
+      const until = [p.to, p.all ? p.generated : null].filter(Boolean).sort().pop();
+      const list = p.layout === 'list' ? p.people : p.layout === 'statement' && p.closing !== null ? [{ name:p.person, phone:p.phone, balance:p.closing }] : [];
+      list.forEach(x => { const have = kbSum(person(x.name, x.phone), until, null, true);
+        checks.push([have === x.balance, x.name, x.balance, have]); });
+    });
+    changed.forEach((r, i) => { if (same(before.get(i), r)) changed.delete(i); });         // back to what it was
+    return { rows:Array.from(changed.values()), files:files, people:made, checks:checks };
+  }
+
+  return { KINDS, TYPES, ACCOUNTS, tidy, nameKey, phone10, sha256, short, inr, inrShort, toPaise, MONTHS, addDays, addMonths, niceDate, monthName, monthEnd, dayNumber,
+    parseDate, ranges, index, join, stillPending, get, nameOf, signed, isExpense, isIncome, people, statement, accounts, totals, byCategory, find, holdings, summary,
+    fdValue, rdValue, tableRows, parseReport, importReports };
+})();
+</script>
+<script>
+'use strict';
+/* ============================================================ small tools */
+const C = Core, $ = id => document.getElementById(id);
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) if (v != null && v !== false) k in el && k !== 'list' && k !== 'style' ? el[k] = v : el.setAttribute(k, v === true ? '' : v);
+  el.append(...kids.flat(3).filter(x => x != null && x !== false && x !== ''));
+  return el;
+}
+const ICONS = { home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', people:'<circle cx="9" cy="8" r="3.6"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.700a3.500 3.500 0 0 1 0 6.600M18 14.400c2.200.8 3.500 2.800 3.500 5.600"/>',
+  list:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/>', growth:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', plus:'<path d="M12 5v14M5 12h14"/>', back:'<path d="M15 5l-7 7 7 7"/>',
+  settings:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  edit:'<path d="M4 20h4L19.500 8.500l-4-4L4 16zM13 7l4 4"/>', out:'<path d="M7 17 17 7M9 7h8v8"/>', in:'<path d="M17 7 7 17M15 17H7V9"/>', check:'<path d="M4.500 12.500l5 5L19.500 7"/>', chat:'<path d="M4 20l1.300-4A8.500 8.500 0 1 1 8.500 19z"/>',
+  phone:'<path d="M6 3h3l2 5-2.500 1.500a12 12 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>', import:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', person:'<circle cx="10" cy="8" r="4"/><path d="M3 21c0-4 3-7 7-7M17 13v8M13 17h8"/>' };
+const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`; return t.content.firstChild; };
+const btn = (text, cls, onclick, ic) => h('button', { type:'button', className:'btn ' + (cls || ''), onclick }, ic && icon(ic), text);
+const link = (text, onclick) => h('button', { type:'button', className:'link', onclick }, text);
+const iconBtn = (name, label, onclick) => h('button', { type:'button', className:'icon', ariaLabel:label, title:label, onclick }, icon(name));
+const field = (label, ...kids) => h('label', { className:'f' }, h('span', null, label), kids);
+function select(choices, value, onchange, label) {
+  const s = h('select', { ariaLabel:label, onchange:() => onchange && onchange(s.value) }, choices.map(([v, t]) => h('option', { value:v == null ? '' : v }, t)));
+  s.value = value == null ? '' : value; return s;
+}
+function segments(choices, value, onchange, scroll) {
+  const box = h('div', { className:'seg' + (scroll ? ' scroll' : ''), role:'group' });
+  const put = v => { box.value = v; [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(choices[i][0] === v))); };
+  box.append(...choices.map(([v, t]) => h('button', { type:'button', onclick:() => { if (box.value !== v) { put(v); onchange(v); } } }, t)));
+  put(value); return box;
+}
+const fail = e => String(e && e.message || e);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const newId = () => [...crypto.getRandomValues(new Uint8Array(10))].map(b => b.toString(16).padStart(2, '0')).join('');
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+let toastTimer;
+function toast(text, action, fn) {
+  const t = $('toast'), hide = () => t.classList.remove('on');
+  t.replaceChildren(h('span', null, text), action ? h('button', { onclick:() => { hide(); fn(); } }, action) : '');
+  t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(hide, action ? 7000 : 3600);
+}
+
+/* ============================================================ encryption: the same as vault.py */
+const te = new TextEncoder(), td = new TextDecoder();
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function makeKey(password, salt, iterations) {
+  const base = await crypto.subtle.importKey('raw', te.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+  return { salt, iterations, key:await crypto.subtle.deriveKey({ name:'PBKDF2', hash:'SHA-256', salt:unb64(salt), iterations }, base, { name:'AES-GCM', length:256 }, false, ['encrypt', 'decrypt']) };
+}
+const aad = k => te.encode(JSON.stringify(['etracker', 1, 'PBKDF2-SHA256', k.iterations, k.salt]));
+async function seal(k, data) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), body = await crypto.subtle.encrypt({ name:'AES-GCM', iv, additionalData:aad(k) }, k.key, te.encode(JSON.stringify(data)));
+  return JSON.stringify({ format:'etracker', version:1, kdf:'PBKDF2-SHA256', iterations:k.iterations, salt:k.salt, iv:b64(iv), data:b64(new Uint8Array(body)), saved:new Date().toISOString() });
+}
+const unseal = async (k, doc) => JSON.parse(td.decode(await crypto.subtle.decrypt({ name:'AES-GCM', iv:unb64(doc.iv), additionalData:aad(k) }, k.key, unb64(doc.data))));
+function parseDoc(text) {
+  let d; try { d = JSON.parse(text); } catch { d = null; }
+  if (d && d.format === 'pwvault') throw Error('That is the Password Vault file. Choose expenses.vault from the Expense Tracker folder.');
+  if (!d || d.format !== 'etracker') throw Error('That is not the shared file. Choose expenses.vault from the Expense Tracker folder.');
+  if (d.version !== 1) throw Error('This file was made by a newer Expense Tracker. Close this page completely, open it again and try once more.');
+  if (!(d.iterations >= 1e5 && d.iterations <= 1e7 && d.salt && d.data)) throw Error('This file is damaged.');
+  return d;
+}
+const sameKey = (k, d) => !!k && k.salt === d.salt && k.iterations === d.iterations;
+
+/* ============================================================ kept on this iPhone: all of it encrypted */
+const store = {
+  db:null,
+  open() { return this.db ||= new Promise((ok, no) => { const r = indexedDB.open('expense-tracker', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => no(r.error);
+    r.onsuccess = () => { r.result.onclose = () => { this.db = null; }; ok(r.result); }; }); },
+  async run(mode, fn, again) {
+    try { const db = await this.open(); return await new Promise((ok, no) => { const t = db.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); }
+    catch (e) { this.db = null; if (!again) return this.run(mode, fn, true); throw e; }             // iOS closes it now and then
+  },
+  get(k) { return this.run('readonly', s => s.get(k)); },
+  put(o) { return this.run('readwrite', s => { for (const [k, v] of Object.entries(o)) v === null ? s.delete(k) : s.put(v, k); }); },
+};
+
+/* ============================================================ state
+   file     the shared file as text, as last chosen
+   pending  what was changed here and is not in that file yet: id -> row
+   sent     which of them were saved to Drive: id -> time of the change
+   people, seen   what the phone knew when the first of them was made; the computer needs it to join them  */
+const S = { file:null, mine:null, k:null, base:[], owner:'', pending:new Map(), sent:{}, people:[], seen:0, last:{}, book:null, tab:'home', sub:[], touched:Date.now(), stay:false,
+  f:{ people:{ q:'', show:'all', sort:'recent' }, list:{ search:'', kind:'', period:'all', from:null, to:null, sort:'new', category:'', account:'' }, chart:'' } };
+const LOCK_MS = 5 * 60000;
+const unsent = () => [...S.pending.values()].filter(r => S.sent[r.i] !== r.t).length;
+
+async function persist() {
+  if (!S.pending.size) { S.people = S.base.filter(r => r.k === 'person').map(r => r.i); S.seen = S.base.reduce((n, r) => Math.max(n, r.t), 0); }
+  S.sent = Object.fromEntries(Object.entries(S.sent).filter(([i, t]) => S.pending.has(i) && S.pending.get(i).t === t));
+  const mine = await seal(S.k, { rows:[...S.pending.values()], people:S.people, seen:S.seen, sent:S.sent, last:S.last });
+  await store.put({ file:S.file, mine });
+  S.mine = mine;                                   // the same text is what "Save to Drive" saves
+}
+function refresh() { S.rows = C.join(S.base, S.pending); S.book = C.index(S.rows); render(); }
+const clean = r => Object.fromEntries(Object.entries(r).filter(([k, v]) => v != null && v !== '' && !(v === 0 && (k === 'archived' || k === 'closed'))));
+const gone = r => ({ i:r.i, k:r.k, x:1, ...(r.k === 'person' ? { name:r.name, phone:r.phone || '' } : {}) });
+/* Everything that is changed here goes through this: kept on the phone first, then shown. */
+async function commit(rows, text, undo) {
+  const before = S.pending, sent = S.sent, now = Date.now(), next = new Map(before);
+  rows.forEach(r => { const old = S.book.by.get(r.i); next.set(r.i, { ...clean(r), t:Math.max(now, old ? old.t + 1 : 0) }); });
+  S.pending = next;
+  try { await persist(); } catch (e) { S.pending = before; S.sent = sent; throw Error(`The iPhone could not keep this change (${fail(e)}).`); }
+  refresh();
+  if (text) toast(text, undo && 'Undo', async () => { if (S.pending !== next || S.sent !== sentNow) return toast('Too late to undo this here');
+    S.pending = before; S.sent = sent; try { await persist(); refresh(); toast('Undone'); } catch (e) { toast(fail(e)); } });
+  const sentNow = S.sent;
+}
+
+/* ============================================================ opening and locking */
+function gate(...kids) { $('app').hidden = true; $('gate').hidden = false; $('gate').replaceChildren(h('div', null, h('img', { src:'icon.png', alt:'' }), kids)); scrollTo(0, 0); }
+function fileInput(fn, accept, multiple) { const f = h('input', { type:'file', hidden:true, accept, multiple }); f.onchange = () => { const list = [...f.files]; f.value = ''; if (list.length) fn(list); }; return f; }
+const chooser = (label, cls, onError) => { const f = fileInput(async ([x]) => { try { await take(await x.text()); } catch (e) { onError(fail(e)); } }); return [btn(label, cls, () => f.click()), f]; };
+function gateOpen(msg) {
+  const err = h('p', { className:'error', role:'alert' }, msg), tip = navigator.standalone === false;
+  gate(h('h1', null, 'Your expenses, on your iPhone'), tip ? [h('p', { className:'soft' }, 'First add this page to the Home Screen. It then opens like an app and keeps your data.'),
+      h('ol', null, h('li', null, 'Tap Share in Safari’s bar.'), h('li', null, 'Tap “Add to Home Screen”.'), h('li', null, 'Open Expenses from the Home Screen and choose the file there.'))]
+    : h('p', { className:'soft' }, 'Choose expenses.vault: Browse, Google Drive, Expense Tracker. The Expense Tracker app on your computer makes this file (Settings, “iPhone and shared file”).'),
+    err, chooser('Choose file', tip ? 'wide' : 'primary wide', t => { err.textContent = t; }));
+}
+async function take(text) {
+  const doc = parseDoc(text);
+  if (S.file) {
+    const old = parseDoc(S.file);
+    if (doc.saved < old.saved) throw Error('This copy of the file is older than the one you have here. Open the Google Drive app once so that it catches up, then try again.');
+    if (!S.k && !sameKey(old, doc) && S.mine) throw Error('This file has another password. Unlock with the old password first, then get the latest file in Settings.');
+  }
+  if (sameKey(S.k, doc)) { const n = S.pending.size; await enter(S.k, text); closeAll(); const left = S.pending.size;
+    toast(n > left ? `Up to date. Your computer has added ${plural(n - left, 'change')} from here.` : 'Up to date'); }
+  else gateUnlock(text);
+}
+async function enter(k, text) {
+  let data; try { data = await unseal(k, parseDoc(text)); } catch { throw Error('That password is not right.'); }
+  let pending = S.pending;
+  if (!S.k && S.mine) {                              // just unlocked: bring back what was changed here
+    const doc = parseDoc(S.mine), mine = sameKey(k, doc) ? await unseal(k, doc) : { rows:[] };
+    pending = new Map(mine.rows.map(r => [r.i, r])); S.sent = mine.sent || {}; S.people = mine.people || []; S.seen = mine.seen || 0; S.last = mine.last || {};
+  }
+  S.pending = C.stillPending(data.rows, pending); S.base = data.rows; S.owner = data.owner || ''; S.file = text; S.k = k;
+  await persist();
+  await store.put({ key:S.stay ? k : null });
+  S.touched = Date.now(); $('gate').hidden = true; $('gate').replaceChildren(); $('app').hidden = false;
+  refresh();
+}
+function gateUnlock(text, note) {
+  const doc = parseDoc(text), a = h('input', { type:'password', autocomplete:'current-password', id:'pw', required:true }), err = h('p', { className:'error', role:'alert' }), go = h('button', { className:'btn primary wide' }, 'Unlock');
+  const stay = h('input', { type:'checkbox', checked:S.stay }), when = new Date(doc.saved);
+  const form = h('form', { onsubmit:async e => {
+    e.preventDefault(); if (go.disabled) return; go.disabled = true; go.textContent = 'Unlocking…'; err.textContent = '';
+    try { S.stay = stay.checked; await enter(await makeKey(a.value, doc.salt, doc.iterations), text); closeAll(); }
+    catch (x) { err.textContent = fail(x); go.disabled = false; go.textContent = 'Unlock'; a.select(); } } },
+    h('input', { type:'text', autocomplete:'username', value:'Expense Tracker', tabIndex:-1, ariaHidden:'true', style:'position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0;pointer-events:none' }),
+    field('Password', a), err, h('label', { className:'switch' }, stay, h('span', null, 'Stay unlocked on this iPhone', h('span', { className:'soft small', style:'display:block' }, 'Then anyone who can use the unlocked iPhone sees your entries.'))), go);
+  gate(h('h1', null, 'Unlock your expenses'), h('p', { className:'soft' }, note || `File from ${when.toLocaleString([], { dateStyle:'medium', timeStyle:'short' })}`), form,
+    text === S.file ? h('div', { style:'text-align:center;margin-top:10px' }, chooser('Get the latest file', '', t => { err.textContent = t; })) : S.file && h('div', { style:'text-align:center;margin-top:10px' }, link('Back', () => S.k ? ($('gate').hidden = true, $('app').hidden = false) : gateUnlock(S.file))));
+  if (matchMedia('(pointer:fine)').matches) a.focus();
+}
+function lock(note) {
+  S.k = S.book = null; S.base = S.rows = []; S.pending = new Map(); S.stay = false; store.put({ key:null }).catch(() => {});
+  closeAll(); $('main').replaceChildren(); $('head').replaceChildren(); $('toast').classList.remove('on'); $('toast').replaceChildren(); gateUnlock(S.file, note);
+}
+
+/* ============================================================ moving around: iOS's back swipe closes the top layer
+   A layer is a sub page or a sheet. They open and close at once; the browser's history is brought to the same
+   depth afterwards, one step at a time, because it answers late. */
+const layers = [];
+let moving = 0;
+function sync() {
+  if (moving) return;
+  const have = history.state && history.state.n || 0, want = layers.length;
+  for (let n = have + 1; n <= want; n++) history.pushState({ n }, '');
+  if (have > want) { moving = setTimeout(() => { moving = 0; sync(); }, 700); history.go(want - have); }
+}
+addEventListener('popstate', () => {
+  if (moving) { clearTimeout(moving); moving = 0; return sync(); }
+  const n = history.state && history.state.n || 0;
+  while (layers.length > n && layers[layers.length - 1]() !== false) layers.pop();
+  sync();                                          // also when a sheet wants to stay, or after a swipe forward
+});
+function layer(close) { layers.push(close); sync(); }
+function back() { if (layers.length && layers[layers.length - 1]() !== false) { layers.pop(); sync(); } }
+function backThen(fn) { back(); fn(); }
+function closeAll() { while (layers.length) layers.pop()(true); sync(); }
+
+function openSub(view) { S.sub.push({ ...view, top:scrollY }); layer(() => { const v = S.sub.pop(); render(); scrollTo(0, v.top); }); render(); scrollTo(0, 0); }
+let dirty = false;
+function openSheet(title, ...kids) {
+  const d = $('sheet'); dirty = false;
+  d.replaceChildren(h('div', { className:'head' }, h('h2', { tabIndex:-1, autofocus:true }, title), iconBtn('x', 'Close', back)), h('div', { className:'body' }, kids));
+  d.oninput = () => { dirty = true; };
+  if (!d.open) { d.showModal(); d.querySelector('h2').focus(); d.scrollTop = 0; layer(force => {
+    if (dirty && force !== true) { ask('Discard what you typed?', '', 'Discard', () => { dirty = false; back(); }); return false; }
+    d.close(); d.replaceChildren(); }); }
+}
+$('sheet').addEventListener('cancel', e => { e.preventDefault(); back(); });
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet') && !dirty) back(); });
+function ask(title, text, yes, fn, danger = true) {
+  const d = $('ask');
+  d.replaceChildren(h('div', { className:'body' }, h('h2', null, title), text && h('p', { className:'soft' }, text), h('div', { className:'two' }, btn('Cancel', '', () => d.close()), btn(yes, danger ? 'danger' : 'primary', () => { d.close(); fn(); }))));
+  d.showModal();
+}
+
+/* ============================================================ pieces of the pages */
+const TONE = { expense:'bad', gave:'bad', income:'good', got:'good', transfer:'', opening:'' };
+const words = b => b > 0 ? 'You’ll get' : b < 0 ? 'You’ll give' : 'Settled', tone = b => b > 0 ? 'good' : b < 0 ? 'bad' : 'faint';
+const HUES = ['#2F5DA8', '#1F7A5C', '#A83B6B', '#7A5230', '#4A3F8F', '#B5402F', '#1F6F79', '#5B6B2B'];
+function avatar(p, big) {
+  const el = h('span', { className:'ava num' + (big ? ' big' : ''), ariaHidden:'true' });
+  if (p.photo) el.style.backgroundImage = `url(data:image/jpeg;base64,${p.photo})`;
+  else { el.textContent = C.tidy(p.name).split(' ').slice(0, 2).map(w => [...w][0]).join('').toUpperCase(); el.style.background = HUES[[...p.name].reduce((n, c) => n + c.codePointAt(0), 0) % HUES.length]; }
+  return el;
+}
+const amountOf = e => e.kind === 'expense' || e.kind === 'gave' ? -e.amount : e.amount;
+function entryItem(e, showDate) {
+  const b = S.book, who = C.nameOf(b, e.person), cat = C.nameOf(b, e.category), acc = C.nameOf(b, e.account), to = C.nameOf(b, e.to_account);
+  const title = who || cat || (e.kind === 'transfer' ? `${acc} → ${to}` : C.KINDS[e.kind]);
+  const sub = [showDate && C.niceDate(e.date), title !== C.KINDS[e.kind] && C.KINDS[e.kind], who && cat, e.note, e.kind !== 'transfer' && acc].filter(Boolean).join(' · ');
+  return h('li', null, h('button', { className:'it', onclick:() => openEntry(e) }, h('span', { className:'grow' }, h('b', null, title), h('span', { className:'sub' }, sub)),
+    h('span', { className:'end' }, h('b', { className:'num ' + TONE[e.kind] }, C.inr(e.kind === 'transfer' || e.kind === 'opening' ? e.amount : amountOf(e))))));
+}
+function personItem(p) {
+  return h('li', null, h('button', { className:'it', onclick:() => openSub({ type:'person', id:p.i }) }, avatar(p), h('span', { className:'grow' }, h('b', null, p.name), h('span', { className:'sub' }, p.phone || 'no number')),
+    h('span', { className:'end' }, h('b', { className:'num ' + tone(p.balance) }, C.inr(Math.abs(p.balance))), h('span', { className:'sub' }, words(p.balance)))));
+}
+const card = (title, extra, ...kids) => h('section', { className:'card' + (kids.flat()[0] instanceof HTMLUListElement ? ' list' : '') }, (title || extra) && h('div', { className:'row' }, h('h2', null, title), extra), kids);
+const tile = (label, amount, sub, cls, onclick) => h(onclick ? 'button' : 'div', { className:'card', onclick }, h('span', { className:'small soft' }, label), h('b', { className:'num ' + (cls || '') }, amount), h('span', { className:'small soft' }, sub));
+function grouped(rows, box) {
+  let shown = 0;
+  const more = () => {
+    box.querySelector('.more')?.remove();
+    const part = rows.slice(shown, shown + 120); shown += part.length;
+    let ul = null, day = box.dataset.day;
+    for (const e of part) { if (e.date !== day || !ul) { if (e.date !== day) box.append(h('h3', { className:'day' }, C.niceDate(e.date))); day = e.date; box.append(ul = h('ul', { className:'items' })); } ul.append(entryItem(e)); }
+    box.dataset.day = day || '';
+    if (shown < rows.length) box.append(h('div', { className:'more', style:'text-align:center' }, link(`Show more (${rows.length - shown})`, more)));
+  };
+  more(); return box;
+}
+const totalsLine = rows => [plural(rows.length, 'entry', 'entries'), ...[['Income', 'income'], ['Expenses', 'expense'], ['You gave', 'gave'], ['You got', 'got']].map(([n, k]) => { const v = rows.reduce((s, e) => s + (e.kind === k ? e.amount : 0), 0); return v && `${n} ${C.inr(v)}`; })].filter(Boolean).join(' · ');
+
+function columns(months, names, values, onpick) {
+  const NS = 'http://www.w3.org/2000/svg', s = (t, a, ...k) => { const e = document.createElementNS(NS, t); for (const [n, v] of Object.entries(a)) e.setAttribute(n, v); e.append(...k); return e; };
+  const W = 340, H = 190, max = Math.max(...values.flat()) / 100;
+  let step = 1, top = 1;
+  if (max > 0) { const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw)); step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(x => x >= raw); top = Math.ceil(max / step - 1e-9) * step; }
+  const L = 46, B = H - 24, room = B - 12, band = (W - L) / months.length, w = Math.min(18, (band - 12) / 2);
+  const svg = s('svg', { class:'chart', viewBox:`0 0 ${W} ${H}`, role:'group', 'aria-label':`${names.join(' and ')} by month` });
+  for (let t = 0; t <= (max > 0 ? top + 1e-9 : 0); t += step) { const y = B - room * t / top;
+    svg.append(s('rect', { x:L, y:y - .5, width:W - L, height:1, fill:t ? 'var(--grid)' : 'var(--axis)' }), s('text', { x:L - 6, y:y + 4, 'text-anchor':'end' }, C.inrShort(Math.round(t * 100)))); }
+  months.forEach((m, i) => {
+    const x = L + band * i, g = s('g', { role:'button', tabindex:0, 'aria-label':`${C.monthName(m)}: ${names[0]} ${C.inr(values[i][0])}, ${names[1]} ${C.inr(values[i][1])}` }, s('rect', { class:'hit', x, y:0, width:band, height:H, rx:8 }));
+    values[i].forEach((v, k) => { if (v > 0) { const hh = Math.max(room * v / 100 / top, 2), r = Math.min(4, hh, w / 2), x0 = x + band / 2 - w - 1 + k * (w + 2), y0 = B - hh;
+      g.append(s('path', { d:`M${x0} ${B}V${y0 + r}Q${x0} ${y0} ${x0 + r} ${y0}H${x0 + w - r}Q${x0 + w} ${y0} ${x0 + w} ${y0 + r}V${B}Z`, fill:`var(--s${k})` })); } });
+    const name = C.MONTHS[Number(m.slice(5, 7)) - 1];
+    g.append(s('text', { x:x + band / 2, y:H - 7, 'text-anchor':'middle' }, name + (name === 'Jan' ? ' ' + m.slice(2, 4) : '')));
+    g.addEventListener('click', () => onpick(m)); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onpick(m); } });
+    svg.append(g);
+  });
+  return [svg, h('div', { className:'legend' }, names.map((n, k) => h('span', null, h('span', { className:'dot', style:`background:var(--s${k})` }), n)))];
+}
+
+/* ============================================================ pages */
+const TABS = [['home', 'Home', 'home'], ['people', 'People', 'people'], ['list', 'Entries', 'list'], ['savings', 'Savings', 'growth']];
+function render() {
+  if (!S.k) return;
+  const sub = S.sub[S.sub.length - 1], main = $('main'), head = $('head'), had = document.activeElement && document.activeElement.id;
+  head.className = sub ? 'sub' : '';
+  const nav = TABS.map(([id, name, ic]) => h('button', { type:'button', onclick:() => go(id) }, icon(ic), name));
+  nav.forEach((b, i) => { if (TABS[i][0] === S.tab) b.setAttribute('aria-current', 'page'); });
+  nav.splice(2, 0, h('button', { type:'button', className:'add', ariaLabel:'Add an entry', onclick:() => openEntry(null, sub && sub.type === 'person' ? { kind:'gave', person:sub.id } : S.tab === 'people' ? { kind:'gave' } : {}) }, icon('plus')));
+  $('nav').replaceChildren(...nav);
+  main.replaceChildren(banner() || '', ...(sub ? SUBS[sub.type](sub, head) : PAGES[S.tab](head)).flat(3).filter(Boolean));
+  if (had && $(had) && $(had) !== document.activeElement) { const x = $(had); x.focus(); if (x.setSelectionRange) try { x.setSelectionRange(x.value.length, x.value.length); } catch {} }
+}
+function go(id) { const same = S.tab === id && !S.sub.length; closeAll(); S.tab = id; render(); scrollTo({ top:0, behavior:same ? 'smooth' : 'auto' }); }
+const heading = (head, title, ...actions) => head.replaceChildren(S.sub.length ? iconBtn('back', 'Back', back) : '', h('h1', null, title), ...actions, S.sub.length ? '' : iconBtn('settings', 'Settings', () => openSub({ type:'settings' })));
+function banner() {
+  const n = unsent(); if (!n) return null;
+  return h('div', { id:'banner' }, h('span', { className:'grow' }, n === 1 ? '1 change is only on this iPhone' : `${n} changes are only on this iPhone`), btn('Save to Drive', '', toDrive));
+}
+const PAGES = {
+  home(head) {
+    heading(head, S.owner ? `Hello, ${S.owner}` : 'Home');
+    const b = S.book, day = today(), first = day.slice(0, 8) + '01', last = C.addMonths(first, -1), s = C.summary(b, day), now = C.totals(b, first, day), before = C.totals(b, last, C.monthEnd(last));
+    const get = s.people.filter(p => p.balance > 0).length, give = s.people.filter(p => p.balance < 0).length, lastName = C.monthName(last).split(' ')[0];
+    const show = f => { S.f.people.show = f; go('people'); };
+    const own = S.f.chart || (b.entry.some(e => e.kind === 'expense' || e.kind === 'income') || !b.entry.length ? 'own' : 'people'); S.f.chart = own;
+    const months = [5, 4, 3, 2, 1, 0].map(n => C.addMonths(first, -n)), values = months.map(m => { const t = C.totals(b, m, C.monthEnd(m)); return own === 'own' ? [t.income, t.expense] : [t.got, t.gave]; });
+    const cats = C.byCategory(b, first, day), shown = cats.length > 7 ? [...cats.slice(0, 6), [`${cats.length - 6} others`, cats.slice(6).reduce((n, c) => n + c[1], 0)]] : cats;
+    const due = s.holdings.filter(x => x.days_left !== null && x.days_left <= 60).sort((x, y) => x.days_left - y.days_left).slice(0, 4), recent = C.find(b, { sort:'new' }).filter(e => e.kind !== 'opening').slice(0, 8);
+    return [
+      h('section', { className:'card hero' }, h('span', { className:'small soft' }, 'Net worth'), h('div', { className:'big num' }, C.inr(s.net)),
+        h('dl', { className:'num' }, [['Cash & bank', s.cash], ['Investments', s.investments]].map(([n, v]) => h('div', null, h('dt', null, n), h('dd', null, C.inr(v)))))),
+      h('div', { className:'tiles' }, tile('You’ll get', C.inr(s.get), get ? 'from ' + plural(get, 'person', 'people') : 'nothing pending', s.get ? 'good' : '', () => show('get')),
+        tile('You’ll give', C.inr(s.give), give ? 'to ' + plural(give, 'person', 'people') : 'nothing pending', s.give ? 'bad' : '', () => show('give')),
+        tile('Spent this month', C.inr(now.expense), `${C.inr(before.expense)} in ${lastName}`), tile('Income this month', C.inr(now.income), `${C.inr(before.income)} in ${lastName}`)),
+      card('Last 6 months', null, segments([['own', 'Income & expenses'], ['people', 'With people']], own, v => { S.f.chart = v; render(); }),
+        columns(months, own === 'own' ? ['Income', 'Expenses'] : ['You got', 'You gave'], values, m => openSub({ type:'month', first:m, view:own }))),
+      shown.length > 0 && card('Spending this month', null, h('div', { className:'bars num' }, shown.map(([n, v]) => [h('span', null, n), h('i', { style:`width:${v / Math.max(...shown.map(c => c[1])) * 100}%` }), h('span', { className:'soft' }, C.inr(v))]))),
+      due.length > 0 && card('Maturing soon', null, h('ul', { className:'items' }, due.map(x => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, x.name), h('span', { className:'sub' }, x.days_left <= 0 ? `Matured on ${C.niceDate(x.maturity_date)}` : `${C.niceDate(x.maturity_date)} · in ${plural(x.days_left, 'day')}`)), h('b', { className:'end num' }, C.inr(x.maturity_value))))))),
+      card('Latest entries', recent.length > 0 && link('See all', () => go('list')), recent.length ? h('ul', { className:'items' }, recent.map(e => entryItem(e, true))) : h('p', { className:'none' }, 'No entries yet. Tap + to add one.')),
+    ];
+  },
+  people(head) {
+    heading(head, 'People', iconBtn('import', 'Import from Khatabook', openImport), iconBtn('person', 'Add a person', () => openPerson(null)));
+    const f = S.f.people, all = C.people(S.book).filter(p => !p.archived), sum = t => all.reduce((n, p) => n + Math.max(t * p.balance, 0), 0), box = h('div');
+    const draw = () => {
+      const q = f.q.toLowerCase().split(/\s+/).filter(Boolean), test = { all:() => true, get:p => p.balance > 0, give:p => p.balance < 0, zero:p => !p.balance }[f.show];
+      const by = { recent:(x, y) => x.last < y.last ? 1 : x.last > y.last ? -1 : 0, name:(x, y) => x.name.localeCompare(y.name), high:(x, y) => Math.abs(y.balance) - Math.abs(x.balance), low:(x, y) => Math.abs(x.balance) - Math.abs(y.balance) }[f.sort];
+      const rows = all.filter(p => test(p) && q.every(w => `${p.name} ${p.phone || ''}`.toLowerCase().includes(w))).sort(by);
+      box.replaceChildren(rows.length ? card('', null, h('ul', { className:'items' }, rows.map(personItem))) : h('p', { className:'none' }, all.length ? 'Nobody matches.' : 'No people yet. Add someone, or import from Khatabook.'));
+    };
+    draw();
+    return [h('p', { className:'num', style:'margin:0 2px 10px' }, h('span', { className:'good' }, `You’ll get ${C.inr(sum(1))}`), '  ·  ', h('span', { className:'bad' }, `You’ll give ${C.inr(sum(-1))}`)),
+      h('div', { className:'filters' }, h('input', { type:'search', id:'q-people', placeholder:'Find by name or number', ariaLabel:'Find a person', value:f.q, oninput:e => { f.q = e.target.value; draw(); } }),
+        h('div', { className:'two' }, select([['all', 'Everyone'], ['get', 'You’ll get'], ['give', 'You’ll give'], ['zero', 'Settled']], f.show, v => { f.show = v; draw(); }, 'Show'),
+          select([['recent', 'Latest first'], ['name', 'Name A–Z'], ['high', 'Largest balance'], ['low', 'Smallest balance']], f.sort, v => { f.sort = v; draw(); }, 'Sort'))), box];
+  },
+  list(head) {
+    heading(head, 'Entries');
+    const f = S.f.list, b = S.book, box = h('section', { className:'card list' }), foot = h('p', { className:'small soft num', style:'margin:0 2px 10px' }), dates = h('div', { className:'two' }), presets = C.ranges(today());
+    const draw = () => {
+      const p = presets.find(x => x[0] === f.period), rows = C.find(b, { ...f, from:f.period === 'custom' ? f.from : p[2], to:f.period === 'custom' ? f.to : p[3] });
+      foot.textContent = totalsLine(rows); delete box.dataset.day;
+      if (!rows.length) box.replaceChildren(h('p', { className:'none' }, 'No entries match.'));
+      else if (f.sort === 'new' || f.sort === 'old') grouped(rows, (box.replaceChildren(), box));
+      else box.replaceChildren(h('ul', { className:'items' }, rows.slice(0, 300).map(e => entryItem(e, true))), rows.length > 300 ? h('p', { className:'none' }, 'The first 300 are shown.') : '');
+      dates.hidden = f.period !== 'custom';
+    };
+    const date = (key, label) => field(label, h('input', { type:'date', value:f[key] || '', onchange:e => { f[key] = e.target.value || null; draw(); } }));
+    dates.append(date('from', 'From'), date('to', 'To'));
+    const pick = (choices, key, label) => select(choices, f[key], v => { f[key] = v; draw(); }, label), named = list => list.map(r => [r.i, r.name]);
+    draw();
+    return [h('div', { className:'filters' }, h('input', { type:'search', id:'q-list', placeholder:'Note, person, category or amount', ariaLabel:'Find an entry', value:f.search, oninput:e => { f.search = e.target.value; draw(); } }),
+        h('div', { className:'two' }, pick(presets.map(p => [p[0], p[1]]), 'period', 'Period'), pick([['', 'All types'], ['own', 'Income and expenses'], ['people', 'With people'], ...['expense', 'income', 'gave', 'got', 'transfer'].map(k => [k, C.KINDS[k]])], 'kind', 'Type')), dates,
+        h('div', { className:'two' }, pick([['', 'All categories'], ...b.category.filter(c => !c.archived).map(c => [c.i, c.name + (c.type === 'income' ? ' (income)' : '')])], 'category', 'Category'), pick([['', 'All accounts'], ...named(b.account.filter(a => !a.archived))], 'account', 'Account')),
+        pick([['new', 'Newest first'], ['old', 'Oldest first'], ['high', 'Largest amount first'], ['low', 'Smallest amount first']], 'sort', 'Sort')), foot, box];
+  },
+  savings(head) {
+    heading(head, 'Savings');
+    const s = C.summary(S.book, today()), gain = s.investments - s.invested, pct = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}%`, parts = s.split.filter(p => p[1] > 0), total = parts.reduce((n, p) => n + p[1], 0);
+    const about = x => { const g = C.TYPES[x.type][1];
+      if (g === 'deposit') return x.status === 'Matured' ? 'Matured' : [`${+(x.rate || 0)}%`, x.maturity_date && `until ${C.niceDate(x.maturity_date)}`, x.maturity_value && `then ${C.inr(x.maturity_value)}`].filter(Boolean).join(' · ');
+      return g === 'market' ? `${+(x.units || 0).toFixed(8)} ${C.TYPES[x.type][2]}${x.priced ? '' : ' · price not set'}` : x.value_date ? `balance on ${C.niceDate(x.value_date)}` : ''; };
+    return [h('div', { className:'tiles' }, tile('Total value', C.inr(s.cash + s.investments), 'without money with people'), tile('Cash & bank', C.inr(s.cash), plural(s.accounts.length, 'account'), s.cash < 0 ? 'bad' : ''),
+        tile('Invested', C.inr(s.invested), plural(s.holdings.length, 'investment')), tile('Gain so far', C.inr(gain, { plus:true }), s.invested ? pct(gain / s.invested * 100) : '', gain > 0 ? 'good' : gain < 0 ? 'bad' : '')),
+      total > 0 && card('Where your money is', null, h('div', { className:'split', ariaHidden:'true' }, parts.map(p => h('i', { style:`flex:${p[1]};background:var(--s${p[2]})` }))),
+        h('ul', { className:'keys num' }, parts.map(p => h('li', null, h('span', null, h('span', { className:'dot', style:`background:var(--s${p[2]})` }), p[0]), h('span', { className:'soft' }, `${C.inr(p[1])} · ${Math.round(p[1] / total * 100)}%`))))),
+      card('Investments', null, s.holdings.length ? h('ul', { className:'items' }, s.holdings.slice().sort((x, y) => y.current - x.current).map(x => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, x.name), h('span', { className:'sub' }, [C.TYPES[x.type][0], x.institution].filter(Boolean).join(' · ')), h('span', { className:'sub' }, about(x))),
+        h('span', { className:'end' }, h('b', { className:'num' }, C.inr(x.current)), h('span', { className:'sub num ' + (x.gain > 0 ? 'good' : x.gain < 0 ? 'bad' : '') }, C.inr(x.gain, { plus:true }) + (x.gain_pct === null ? '' : ` (${pct(x.gain_pct)})`))))))) : h('p', { className:'none' }, 'Nothing here yet.')),
+      card('Savings, cash and cards', null, h('ul', { className:'items' }, s.accounts.map(a => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, a.name), h('span', { className:'sub' }, C.ACCOUNTS[a.type] || a.type)), h('b', { className:'end num ' + (a.balance < 0 ? 'bad' : '') }, C.inr(a.balance))))))),
+      h('p', { className:'small soft', style:'padding:2px 4px' }, 'Add or change investments and accounts, and update prices, in the app on your computer.')];
+  },
+};
+const SUBS = {
+  person(v, head) {
+    const p = C.people(S.book).find(x => x.i === v.id);
+    if (!p) { heading(head, ''); return [h('p', { className:'none' }, 'This person is no longer here.')]; }
+    heading(head, p.name, iconBtn('edit', 'Edit this person', () => openPerson(p)));
+    const rows = C.statement(S.book, p.i).reverse(), d = C.phone10(p.phone), wa = d.length === 10 && /^[6-9]/.test(d) ? '91' + d : '';
+    const ways = [d && h('a', { className:'icon', href:'tel:' + p.phone.replace(/[^+\d]/g, ''), ariaLabel:'Call' }, icon('phone')), wa && h('a', { className:'icon', href:'https://wa.me/' + wa, target:'_blank', rel:'noopener noreferrer', ariaLabel:'WhatsApp' }, icon('chat'))];
+    let shown = 150; const ul = h('ul', { className:'items' });
+    const line = e => h('li', null, h('button', { className:'it', onclick:() => openEntry(S.book.by.get(e.i)) }, h('span', { className:'grow' }, h('b', null, C.niceDate(e.date)), h('span', { className:'sub' }, [e.kind === 'opening' && !e.note ? 'Opening balance' : e.note, C.nameOf(S.book, e.category)].filter(Boolean).join(' · '))),
+      h('span', { className:'end' }, h('b', { className:'num ' + (e.signed > 0 ? 'bad' : 'good') }, `${e.signed > 0 ? 'Gave' : 'Got'} ${C.inr(Math.abs(e.signed))}`), h('span', { className:'sub num' }, `Balance ${C.inr(e.balance)}`))));
+    ul.append(...rows.slice(0, shown).map(line));
+    const more = h('div', { style:'text-align:center', hidden:rows.length <= shown }, link('Show more', () => { ul.append(...rows.slice(shown, shown + 150).map(line)); shown += 150; more.hidden = rows.length <= shown; }));
+    return [h('section', { className:'card' }, h('div', { className:'row', style:'margin-bottom:14px' }, avatar(p, true), h('div', { className:'grow' }, h('b', { className:'num ' + tone(p.balance), style:'font-size:27px;line-height:1.2;display:block' }, C.inr(Math.abs(p.balance))), h('span', { className:'soft' }, words(p.balance))), ways),
+        h('p', { className:'small soft', style:'margin-bottom:12px' }, [p.phone, p.gender, p.note].filter(Boolean).join(' · ')),
+        h('div', { className:'two' }, btn('You gave', 'gave', () => openEntry(null, { kind:'gave', person:p.i }), 'out'), btn('You got', 'got', () => openEntry(null, { kind:'got', person:p.i }), 'in')),
+        p.balance !== 0 && h('div', { style:'margin-top:10px' }, btn(`Settle up (${p.balance > 0 ? 'get' : 'give'} ${C.inr(Math.abs(p.balance))})`, 'wide', () => openEntry(null, { kind:p.balance > 0 ? 'got' : 'gave', person:p.i, amount:Math.abs(p.balance), note:'Settled up' }, `Settle up with ${p.name}`), 'check'))),
+      card(plural(rows.length, 'entry', 'entries'), null, rows.length ? ul : h('p', { className:'none' }, 'No entries with this person yet.'), more)];
+  },
+  month(v, head) {
+    heading(head, C.monthName(v.first));
+    const box = h('section', { className:'card list' }), foot = h('p', { className:'small soft num', style:'margin:12px 2px 10px' }), all = C.find(S.book, { from:v.first, to:C.monthEnd(v.first), sort:'new' });
+    const draw = () => { const rows = all.filter({ all:() => true, own:e => C.isExpense(e) || C.isIncome(e), people:e => e.kind === 'gave' || e.kind === 'got' }[v.view]); foot.textContent = totalsLine(rows); delete box.dataset.day; box.replaceChildren(rows.length ? '' : h('p', { className:'none' }, 'No entries in this view.')); if (rows.length) grouped(rows, box); };
+    draw();
+    return [segments([['all', 'All'], ['own', 'Income & expenses'], ['people', 'With people']], v.view, x => { v.view = x; draw(); }), foot, box];
+  },
+  settings(v, head) {
+    heading(head, 'Settings');
+    const doc = parseDoc(S.file), n = unsent(), wait = S.pending.size - n, err = h('p', { className:'error', role:'alert' });
+    const stay = h('input', { type:'checkbox', checked:S.stay, onchange:async () => { S.stay = stay.checked; try { await store.put({ key:S.stay ? S.k : null }); toast(S.stay ? 'Stays unlocked on this iPhone' : 'Asks for the password again'); } catch (e) { toast(fail(e)); } } });
+    return [card('Shared file', null, h('p', { className:'soft', style:'margin-bottom:12px' }, `You have the file from ${new Date(doc.saved).toLocaleString([], { dateStyle:'medium', timeStyle:'short' })}.`), err,
+        chooser('Get the latest file', 'wide', t => { err.textContent = t; }), h('div', { style:'height:10px' }), btn('Save my changes to Drive', 'wide' + (n ? ' primary' : ''), toDrive),
+        h('p', { className:'small soft', style:'margin-top:12px' }, S.pending.size ? [n && `${plural(n, 'change')} only on this iPhone.`, wait > 0 && `${plural(wait, 'change')} saved to Drive, not yet in your file. Your computer adds ${wait === 1 ? 'it' : 'them'} when Expense Tracker is open there; then get the latest file.`].filter(Boolean).join(' ') : 'Everything you changed here is in the shared file.')),
+      card('Khatabook', null, h('p', { className:'soft', style:'margin-bottom:12px' }, 'In Khatabook, download a report as PDF and save it to Files. Then choose it here: only what is new is added.'), btn('Import Khatabook PDFs', 'wide', openImport, 'import')),
+      card('This iPhone', null, h('label', { className:'switch', style:'margin-top:6px' }, stay, h('span', null, 'Stay unlocked', h('span', { className:'soft small', style:'display:block' }, 'Otherwise it locks after five minutes without use and when iOS closes it.'))),
+        btn('Lock now', 'wide', () => lock()), h('div', { style:'height:10px' }), btn('Remove everything from this iPhone', 'wide danger', () => ask('Remove everything from this iPhone?', (S.pending.size ? `${plural(S.pending.size, 'change')} made here ${S.pending.size === 1 ? 'is' : 'are'} not in the shared file yet and will be lost. ` : '') + 'The file in Google Drive stays.', 'Remove', async () => { try { await store.put({ file:null, mine:null, key:null }); } catch (e) { return toast(fail(e)); } S.file = S.mine = null; lock.off = true; location.reload(); })))];
+  },
+};
+
+/* ============================================================ sheets */
+const lastDefault = kind => ({ account:S.last.account, category:S.last[kind] });
+function openEntry(e, preset = {}, title) {
+  const b = S.book;
+  if (e && e.kind === 'opening') {
+    if ((e.key || '').startsWith('kb')) return ask('Balance from Khatabook', `${C.inr(e.amount)} is what Khatabook had for this person from before the entries that were imported. Import a statement that covers the earlier months and the real entries replace it.`, 'OK', () => {}, false);
+    return openPerson(C.people(b).find(p => p.i === e.person));
+  }
+  const v = e ? { ...e } : { kind:'expense', date:today(), ...preset }, err = h('p', { className:'error', role:'alert' });
+  if (!e && (v.kind === 'expense' || v.kind === 'income')) Object.assign(v, lastDefault(v.kind), preset);
+  const amount = h('input', { type:'text', inputMode:'decimal', autocomplete:'off', id:'amount', ariaLabel:'Amount', placeholder:'0', value:v.amount ? C.inr(v.amount, { bare:true }) : '' });
+  const date = h('input', { type:'date', value:v.date, required:true }), note = h('input', { type:'text', value:v.note || '', placeholder:'What was it for? (optional)', autocapitalize:'sentences', enterKeyHint:'done' });
+  const acc = C.accounts(b), names = (list, now) => [...list, ...(now && C.get(b, now) && !list.some(a => a.i === now) ? [C.get(b, now)] : [])].map(a => [a.i, a.name]);
+  const who = personPick(v.person), parts = h('div'); let from, to, cat;
+  const draw = () => {
+    const k = v.kind, people = k === 'gave' || k === 'got', group = k === 'income' || k === 'gave' ? 'income' : 'expense';
+    from = select([...(people || (e && !e.account) ? [['', people ? 'Don’t change any account' : 'No account']] : []), ...names(acc, v.account)], v.account || (people || e ? '' : acc[0] && acc[0].i), x => { v.account = x; });
+    to = select(names(acc, v.to_account), v.to_account || (acc[1] && acc[1].i));
+    cat = select([['', people ? `No, only money ${k === 'gave' ? 'given' : 'taken'}` : 'No category'], ...names(b.category.filter(c => c.type === group && !c.archived), C.get(b, v.category) && C.get(b, v.category).type === group ? v.category : null)], C.get(b, v.category) && C.get(b, v.category).type === group ? v.category : '', x => { v.category = x; });
+    parts.replaceChildren(people ? who.el : '', people ? h('p', { className:'hint' }, k === 'gave' ? 'They owe you this much more.' : 'They owe you this much less, or you owe them more.') : '',
+      k === 'transfer' ? h('div', { className:'two' }, field('From', from), field('To', to)) : '', !people && k !== 'transfer' ? field('Category', cat) : '',
+      k !== 'transfer' ? field({ gave:'Paid from', got:'Received in', income:'Received in' }[k] || 'Paid from', from) : '',
+      people ? field(k === 'got' ? 'Also count it as an expense?' : 'Also count it as income?', cat) : '');
+  };
+  draw();
+  const save = h('button', { className:'btn primary wide' }, 'Save');
+  openSheet(title || (e ? 'Edit entry' : 'Add entry'), h('form', { noValidate:true, onsubmit:async ev => {
+      ev.preventDefault(); err.textContent = '';
+      const n = C.toPaise(amount.value), k = v.kind, people = k === 'gave' || k === 'got', rows = [];
+      if (!n || n < 0) { err.textContent = 'Enter an amount above zero.'; return amount.focus(); }
+      if (!/^\d{4}-\d\d-\d\d$/.test(date.value)) { err.textContent = 'Choose the date.'; return; }
+      const r = { ...(e || {}), i:e ? e.i : newId(), k:'entry', kind:k, amount:n, date:date.value, note:C.tidy(note.value), account:from.value, to_account:'', person:'', category:k === 'transfer' ? '' : cat.value };
+      if (people) { const p = who.get(); if (!p) { err.textContent = 'Choose the person.'; return who.focus(); }
+        if (p.fresh) return openPerson(null, p.fresh, id => { v.person = id; openEntry(null, { ...v, amount:n, date:date.value, note:note.value, account:from.value, category:cat.value }, title); });
+        r.person = p.id; }
+      if (k === 'transfer') { r.to_account = to.value; if (from.value === to.value) { err.textContent = 'Choose two different accounts.'; return; } }
+      rows.push(r); save.disabled = true;
+      if (k === 'expense' || k === 'income') S.last = { ...S.last, account:from.value, [k]:cat.value };
+      try { await commit(rows); dirty = false; backThen(() => toast(`${C.KINDS[k]} ${C.inr(n)} saved`)); } catch (x) { err.textContent = fail(x); save.disabled = false; }
+    } }, h('div', { style:'margin-bottom:14px' }, segments(['expense', 'income', 'gave', 'got', 'transfer'].map(k => [k, C.KINDS[k]]), v.kind, k => { v.kind = k; if (!e && (k === 'expense' || k === 'income')) Object.assign(v, lastDefault(k)); dirty = true; draw(); }, true)),
+    h('div', { className:'f amount', style:'margin-bottom:14px' }, h('span', { ariaHidden:'true' }, '₹'), amount), parts, field('Date', date), field('Note', note), err, save,
+    e && h('div', { style:'margin-top:10px' }, btn('Delete', 'wide danger', async () => { try { await commit([gone(e)], `Deleted ${C.KINDS[e.kind].toLowerCase()} ${C.inr(e.amount)}`, true); dirty = false; back(); } catch (x) { err.textContent = fail(x); } }))));
+  if (!e && !v.amount && matchMedia('(pointer:fine)').matches) amount.focus();
+}
+/* A name to type, with the people that fit; or somebody new. */
+function personPick(id) {
+  const people = C.people(S.book).filter(p => !p.archived || p.i === id).sort((x, y) => x.last < y.last ? 1 : -1), p0 = people.find(p => p.i === id);
+  let chosen = p0 ? p0.i : null;
+  const input = h('input', { type:'text', autocomplete:'off', autocapitalize:'words', spellcheck:false, placeholder:'Type a name', value:p0 ? p0.name : '', ariaLabel:'Person' }), list = h('div', { className:'picks', hidden:true });
+  const pick = p => { chosen = p.i; input.value = p.name; list.hidden = true; dirty = true; };
+  const show = () => { const q = C.nameKey(input.value), hits = people.filter(p => C.nameKey(p.name).includes(q) || (q.length > 3 && C.phone10(p.phone).includes(q))).slice(0, 5);
+    list.replaceChildren(...hits.map(p => h('button', { type:'button', onclick:() => pick(p) }, p.name, h('span', { className:'soft small num' }, p.balance ? `  ${words(p.balance)} ${C.inr(Math.abs(p.balance))}` : ''))),
+      q && !people.some(p => C.nameKey(p.name) === q) ? h('button', { type:'button', style:'color:var(--info);font-weight:600', onclick:() => { chosen = null; list.hidden = true; input.closest('form').requestSubmit(); } }, `Add “${C.tidy(input.value)}” as a new person`) : '');
+    list.hidden = !list.children.length; };
+  input.oninput = () => { chosen = null; show(); }; input.onfocus = () => { if (!chosen) show(); };
+  return { el:h('div', { className:'f', style:'margin-bottom:14px' }, h('span', { className:'cap' }, 'Person'), input, list), focus:() => input.focus(),
+    get:() => { if (chosen) return { id:chosen }; const q = C.nameKey(input.value), p = people.find(x => C.nameKey(x.name) === q); return p ? { id:p.i } : q ? { fresh:C.tidy(input.value) } : null; } };
+}
+async function shrink(file) {
+  const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(file); });
+  const img = new Image(); img.src = url; await img.decode();
+  const n = Math.min(img.width, img.height), c = h('canvas', { width:256, height:256 }), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256); x.drawImage(img, (img.width - n) / 2, (img.height - n) / 2, n, n, 0, 0, 256, 256);
+  return c.toDataURL('image/jpeg', .88).split(',')[1];
+}
+function openPerson(p, name, then) {
+  const b = S.book, old = p && b.entry.find(e => e.person === p.i && e.kind === 'opening' && !e.key), err = h('p', { className:'error', role:'alert' });
+  let photo = p && p.photo || '';
+  const f = { name:h('input', { type:'text', value:p ? p.name : name || '', placeholder:'Full name', autocapitalize:'words', autocomplete:'off' }), phone:h('input', { type:'tel', value:p && p.phone || '', placeholder:'10-digit mobile number', autocomplete:'off' }),
+    gender:select([['', 'Not set'], ['Female', 'Female'], ['Male', 'Male'], ['Other', 'Other']], p && p.gender), note:h('input', { type:'text', value:p && p.note || '', placeholder:'Optional' }),
+    opening:h('input', { type:'text', inputMode:'decimal', placeholder:'0', value:old ? C.inr(Math.abs(old.amount), { bare:true }) : '' }), side:select([[1, 'They owe me'], [-1, 'I owe them']], old && old.amount < 0 ? -1 : 1) };
+  if (p && p.gender && f.gender.value !== p.gender) { f.gender.append(h('option', { value:p.gender }, p.gender)); f.gender.value = p.gender; }
+  const face = h('div', { className:'row', style:'margin-bottom:14px' }), pic = fileInput(async ([x]) => { try { photo = await shrink(x); dirty = true; draw(); } catch { err.textContent = 'That file could not be opened as a picture.'; } }, 'image/*');
+  const draw = () => face.replaceChildren(avatar({ name:f.name.value || '?', photo }, true), btn(photo ? 'Change photo' : 'Add photo', '', () => pic.click()), photo ? link('Remove', () => { photo = ''; dirty = true; draw(); }) : '', pic);
+  draw(); f.name.addEventListener('input', () => { if (!photo) draw(); });
+  const save = h('button', { className:'btn primary wide' }, 'Save');
+  openSheet(p ? 'Edit person' : 'Add person', h('form', { noValidate:true, onsubmit:async ev => {
+      ev.preventDefault(); err.textContent = '';
+      const nm = C.tidy(f.name.value), phone = f.phone.value.trim(), d = C.phone10(phone), open = f.opening.value.trim() ? C.toPaise(f.opening.value) : 0, bad = (t, el) => { err.textContent = t; el.focus(); };
+      if (!nm) return bad('Enter the person’s name.', f.name);
+      if (d.length < 10 || /[a-z]/i.test(phone)) return bad('Enter a mobile number with at least 10 digits.', f.phone);
+      if (open === null || open < 0) return bad('The old balance is not an amount.', f.opening);
+      const same = b.person.find(x => (!p || x.i !== p.i) && C.phone10(x.phone) === d);
+      if (same) return bad(`${same.name} already has this mobile number.`, f.phone);
+      let id = p ? p.i : 'p:' + d;
+      if (!p && C.get(b, id)) id += '#' + newId().slice(0, 8);
+      const rows = [{ ...(p ? b.by.get(p.i) : {}), i:id, k:'person', name:nm, phone, gender:f.gender.value, note:C.tidy(f.note.value), photo }], signed = open * Number(f.side.value);
+      if (old && !signed) rows.push(gone(old)); else if (signed) rows.push({ ...(old || { i:newId(), k:'entry', kind:'opening', date:today(), person:id, note:'Old balance' }), amount:signed });
+      save.disabled = true;
+      try { await commit(rows); dirty = false; if (then) then(id); else backThen(() => toast(`${nm} saved`)); } catch (x) { err.textContent = fail(x); save.disabled = false; }
+    } }, face, field('Name', f.name), field('Mobile number', f.phone), h('div', { className:'two' }, field('Gender', f.gender), field('Note', f.note)), h('div', { className:'two' }, field('Old balance (if any)', f.opening), field('Who owes it', f.side)), err, save,
+    p && h('div', { style:'margin-top:10px' }, btn('Delete', 'wide danger', () => { const es = b.entry.filter(e => e.person === p.i), n = es.filter(e => e.kind !== 'opening' || e.amount).length;
+      ask(`Delete ${p.name}?`, n ? `All ${plural(n, 'entry', 'entries')} with them are deleted too, on every device.` : '', 'Delete', async () => { try { const more = [...b.period, ...S.rows.filter(r => r.k === 'list' && !r.x)].filter(r => r.person === p.i);
+        await commit([...es, ...more, p].map(gone), `${p.name} deleted`, true); dirty = false; closeAll(); } catch (x) { err.textContent = fail(x); } }); }))));
+}
+
+/* ============================================================ Khatabook */
+const PDF = '6.5.438';
+async function readPdf(file) {
+  const lib = await Promise.race([import(`./pdf-${PDF}.min.mjs`), new Promise((_, no) => setTimeout(no, 30000))]).catch(() => { throw Error('The PDF reader could not be loaded. Check the internet connection and try again.'); });
+  lib.GlobalWorkerOptions.workerSrc = `./pdf-worker-${PDF}.min.mjs`;
+  const task = lib.getDocument({ data:new Uint8Array(await file.arrayBuffer()), isEvalSupported:false, useWorkerFetch:false, useWasm:false, verbosity:0 }), pages = [];
+  let doc; try { doc = await task.promise; } catch (e) { throw Error(e && e.name === 'PasswordException' ? 'This PDF is locked with a password. Import it on your computer.' : 'This file could not be opened as a PDF.'); }
+  try {
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n), H = page.view[3], text = await page.getTextContent(), ops = await page.getOperatorList(), lines = [], O = lib.OPS;
+      const items = text.items.filter(t => t.str && t.str.trim()).map(t => { const size = Math.hypot(t.transform[2], t.transform[3]); return { s:t.str, x0:t.transform[4], x1:t.transform[4] + t.width, y:H - t.transform[5] - size * .35, size }; });
+      let m = [1, 0, 0, 1, 0, 0]; const saved = [], mul = (a, b) => [a[0]*b[0] + a[2]*b[1], a[1]*b[0] + a[3]*b[1], a[0]*b[2] + a[2]*b[3], a[1]*b[2] + a[3]*b[3], a[0]*b[4] + a[2]*b[5] + a[4], a[1]*b[4] + a[3]*b[5] + a[5]];
+      ops.fnArray.forEach((fn, i) => {
+        const a = ops.argsArray[i];
+        if (fn === O.save) saved.push(m); else if (fn === O.restore) m = saved.pop() || m; else if (fn === O.transform) m = mul(m, a);
+        else if (fn === O.paintFormXObjectBegin) { saved.push(m); if (a[0]) m = mul(m, a[0]); } else if (fn === O.paintFormXObjectEnd) m = saved.pop() || m;
+        else if (fn === O.constructPath && a[1] && a[1][0]) {
+          const p = a[1][0]; let box = null; const done = () => { if (box && box[3] - box[1] <= 2 && box[2] - box[0] > 5) lines.push({ x0:box[0], x1:box[2], y:H - box[3] }); box = null; };
+          for (let j = 0; j < p.length;) { const op = p[j++], k = [2, 2, 6, 4, 0][op]; if (op === 0) done();
+            for (let q = j; q < j + k; q += 2) { const x = m[0]*p[q] + m[2]*p[q+1] + m[4], y = m[1]*p[q] + m[3]*p[q+1] + m[5]; box = box ? [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)] : [x, y, x, y]; }
+            j += k; }
+          done();
+        } });
+      pages.push({ items, lines }); page.cleanup();
+    }
+  } finally { task.destroy(); }
+  return pages;
+}
+function openImport() {
+  const out = h('div'), pick = fileInput(async files => {
+    out.replaceChildren(h('p', { className:'none' }, 'Reading…')); dirty = false;
+    const good = [], bad = [];
+    for (const f of files) { try { const r = C.parseReport(await readPdf(f));
+        if (!r.layout) bad.push([f.name, 'This is not a Khatabook report. Bank statements and Excel files can be imported on your computer.']);
+        else if (r.problems.length) bad.push([f.name, `It could not be read completely, so nothing of it is added. ${r.problems[0]} Try it on your computer.`]); else good.push(r); }
+      catch (e) { bad.push([f.name, fail(e)]); } }
+    if (!S.k) return;
+    const plan = good.length ? C.importReports(S.rows, good, Date.now()) : { rows:[], files:[], people:[], checks:[] }, added = plan.files.reduce((n, f) => n + f.added, 0), wrong = plan.checks.filter(c => !c[0]), lists = good.some(r => r.layout === 'list');
+    const title = r => r.layout === 'statement' ? `Statement of ${r.person}` : r.layout === 'list' ? 'Customer list' : 'All customers', what = f => f.report.layout === 'list' ? plural(f.report.people.length, 'balance') : [plural(f.added, 'new entry', 'new entries'), f.known && `${f.known} already here`, f.linked && `${f.linked} you had typed in yourself`].filter(Boolean).join(' · ');
+    const go = btn(added ? `Add ${plural(added, 'entry', 'entries')}` : 'Take over the balances', 'primary wide', async () => { go.disabled = true; try { await commit(plan.rows); dirty = false; backThen(() => toast(added ? `${plural(added, 'entry', 'entries')} added` : 'Balances taken over')); } catch (e) { toast(fail(e)); go.disabled = false; } });
+    const news = plan.rows.filter(r => r.k === 'entry' && !r.x && (r.key || '').startsWith('kb|') && !S.book.by.has(r.i)), names = new Map([...S.book.person, ...plan.rows.filter(r => r.k === 'person')].map(p => [p.i, p.name]));
+    out.replaceChildren(...bad.map(([n, t]) => card(n, null, h('p', { className:'bad' }, t))),
+      good.length ? card('Found', null, h('ul', { className:'items' }, plan.files.map(f => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, title(f.report)), h('span', { className:'sub' }, [what(f), f.report.from ? `${C.niceDate(f.report.from)} – ${C.niceDate(f.report.to)}` : f.report.to && `as of ${C.niceDate(f.report.to)}`].filter(Boolean).join(' · ')))))))) : '',
+      plan.people.length ? h('p', { className:'soft', style:'margin:0 2px 12px' }, `New: ${plan.people.map(i => names.get(i)).join(', ')}`) : '',
+      good.length && !wrong.length ? h('p', { className:'good', style:'margin:0 2px 12px' }, 'The totals and balances match Khatabook.') : '', ...wrong.map(c => h('p', { className:'bad', style:'margin:0 2px 8px' }, `${c[1]}: Khatabook says ${C.inr(c[2])}, here it would be ${C.inr(c[3])}.`)),
+      news.length ? card('New entries', null, h('ul', { className:'items' }, news.sort((x, y) => x.date < y.date ? 1 : -1).slice(0, 200).map(e => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, names.get(e.person)), h('span', { className:'sub' }, [C.niceDate(e.date), e.note].filter(Boolean).join(' · '))), h('b', { className:'end num ' + TONE[e.kind] }, C.inr(amountOf(e)))))))) : '',
+      plan.rows.length ? go : good.length ? h('p', { className:'none' }, 'Nothing new: all of it is here already.') : '');
+    dirty = false;
+  }, 'application/pdf,.pdf', true);
+  openSheet('Import from Khatabook', h('p', { className:'soft', style:'margin-bottom:14px' }, 'In Khatabook, open a report or a customer’s statement, download it as PDF and choose “Save to Files”. Several files at once are fine.'), btn('Choose PDF files', 'primary wide', () => pick.click(), 'import'), pick, h('div', { style:'height:16px' }), out);
+}
+
+/* ============================================================ to Drive */
+async function toDrive() {
+  if (!S.pending.size) return toast('Nothing to save: the shared file has all of it');
+  const d = new Date(), p = n => String(n).padStart(2, '0'), name = `phone-changes-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.vault.txt`;
+  const file = new File([S.mine], name, { type:'text/plain' }), rows = [...S.pending.values()];
+  const done = async text => { S.sent = Object.fromEntries(rows.map(r => [r.i, r.t])); try { await persist(); } catch (e) { toast(fail(e)); } render(); toast(text); };
+  if (navigator.canShare && navigator.canShare({ files:[file] }) && matchMedia('(pointer:coarse)').matches) {
+    try { await navigator.share({ files:[file] }); } catch (e) { if (e && e.name === 'AbortError') return; return toast(`It could not be saved (${fail(e)}).`); }
+    return ask('Is it in the Expense Tracker folder?', 'It has to be in the Google Drive folder that also holds expenses.vault. Your computer adds the changes while Expense Tracker is open there.', 'Yes, saved there', () => done('Saved. Your computer adds it.'), false);
+  }
+  const a = h('a', { href:URL.createObjectURL(file), download:name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  ask('Put the file in the Expense Tracker folder', `${name} was downloaded. Move it to the Google Drive folder that also holds expenses.vault.`, 'Done', () => done('Your computer adds it.'), false);
+}
+
+/* ============================================================ start */
+['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(t => addEventListener(t, () => { if (Date.now() - S.touched < LOCK_MS) S.touched = Date.now(); }, { passive:true, capture:true }));
+const idle = () => { if (S.k && !S.stay && Date.now() - S.touched >= LOCK_MS) lock('Locked after five minutes without use.'); };
+setInterval(idle, 5000);
+let day = today();
+document.addEventListener('visibilitychange', () => { idle(); if (!document.hidden && S.k && day !== today()) { day = today(); if (!$('sheet').open) render(); } });
+(async () => {
+  history.replaceState({ n:0 }, '');
+  if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  let key;
+  try { S.file = await store.get('file') || null; S.mine = await store.get('mine') || null; key = await store.get('key'); } catch (e) { return gateOpen(`The iPhone’s storage could not be opened (${fail(e)}). In a private tab nothing can be kept.`); }
+  if (!S.file) return gateOpen();
+  if (key && sameKey(key, parseDoc(S.file))) { S.stay = true; try { return await enter(key, S.file); } catch { S.k = null; S.stay = false; } }
+  gateUnlock(S.file);
+})();
+</script>
+</body>
+</html>

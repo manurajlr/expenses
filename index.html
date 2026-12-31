@@ -915,12 +915,14 @@ function gateOpen(msg) {
     : h('p', { className:'soft' }, (canFolder ? 'Choose the folder “Expense Tracker” in your Google Drive. The page then always shows the latest entries, and saves yours there by itself.'
       : PC ? `Choose ${MAIN} in the folder “Expense Tracker” of your Google Drive.` : IOS ? `Choose ${MAIN}: Browse, Google Drive, Expense Tracker.` : `Choose ${MAIN}: in the list of files open the menu ☰, then Drive, Expense Tracker.`) + made),
     err, canFolder ? folderBtn('Choose folder', 'primary wide', bad) : chooser('Choose file', tip ? 'wide' : 'primary wide', bad), canFolder && [h('div', { style:'height:10px' }), chooser('Choose only the file', 'wide', bad)],
-    h('p', { className:'soft small', style:'margin:22px 0 10px' }, `No file yet? Start anyway. Your entries are then kept only ${HERE}, and you can connect the file later without losing any.`), btn('Start without a file', 'wide', () => tip
+    h('p', { className:'soft small', style:'margin:22px 0 10px' }, S.own && S.pending.size ? `What you entered is still ${HERE}. If you choose a file, it is added.` : `No file yet? Start anyway. Your entries are then kept only ${HERE}, and you can connect the file later without losing any.`),
+    S.own ? btn('Go on without a file', 'wide', () => { gateDone(); started = 1; sync(); render(); scrollTo(0, 0); }) : btn('Start without a file', 'wide', () => tip
       ? ask('Start here in Safari?', 'What you enter here does not move to the Home Screen, and Safari deletes it after seven days without a visit. It is better to add the page to the Home Screen first and start there.', 'Start here', () => startOwn(bad)) : startOwn(bad)));
 }
+const toStart = () => { started = 0; closeAll(); gateOpen(); };          // nothing is deleted
 /* A book without the shared file. Nobody has to choose a password for it: a random key, kept beside it. */
 async function startOwn(onError) {
-  try { const k = await makeKey(newId(), newSalt(), 1e5); await enter(k, await seal(k, { rows:C.startRows() }, true), 1); S.touched = Date.now(); gateDone(); closeAll(); render(); }
+  try { const k = await makeKey(newId(), newSalt(), 1e5); await enter(k, await seal(k, { rows:C.startRows() }, true), 1); S.touched = Date.now(); gateDone(); started = 1; closeAll(); render(); }
   catch (e) { Object.assign(S, { k:null, file:null, own:0, pending:new Map() }); onError(`It could not be kept here (${fail(e)}). In a private window nothing can be kept.`); }
 }
 /* dir: the folder that the file came from */
@@ -954,22 +956,22 @@ const enter = (k, text, own) => alone(async () => {
   refresh();
 });
 function gateUnlock(text, note, dir) {
-  const doc = parseDoc(text), kept = S.own && text === S.file, joins = S.own && S.k && !kept, a = h('input', { type:'password', autocomplete:'current-password', id:'pw', required:true }), err = h('p', { className:'error', role:'alert' }), go = h('button', { className:'btn primary wide' }, 'Unlock');
+  const doc = parseDoc(text), kept = S.own && text === S.file, joins = S.own && S.k && !kept, first = !S.file || S.k && !$('gate').hidden, a = h('input', { type:'password', autocomplete:'current-password', id:'pw', required:true }), err = h('p', { className:'error', role:'alert' }), go = h('button', { className:'btn primary wide' }, 'Unlock');
   const stay = h('input', { type:'checkbox', checked:S.stay && S.own !== 1 }), was = S.stay;
   const form = h('form', { onsubmit:async e => {
     e.preventDefault(); if (go.disabled) return; go.disabled = true; go.textContent = 'Unlocking…'; err.textContent = '';
     try {
       if (folder.dir && !folder.ready) await folder.allow(true).catch(() => {});           // while the click still counts
       S.stay = stay.checked; await enter(await makeKey(a.value, doc.salt, doc.iterations), text); if (dir) await folder.use(dir);
-      S.touched = Date.now(); folder.other = null; gateDone(); closeAll(); render(); folder.sync();
+      S.touched = Date.now(); folder.other = null; if (!S.own) started = 0; gateDone(); closeAll(); render(); folder.sync();
     } catch (x) { S.stay = was; err.textContent = fail(x); go.disabled = false; go.textContent = 'Unlock'; a.select(); } } },
     h('input', { type:'text', autocomplete:'username', value:'Expense Tracker', tabIndex:-1, ariaHidden:'true', style:'position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0;pointer-events:none' }),
     field('Password', a), err, h('label', { className:'switch' }, stay, h('span', null, `Stay unlocked on this ${DEVICE}`, h('span', { className:'soft small', style:'display:block' }, PC ? 'Then anyone who can use this browser sees your entries.' : `Then anyone who can use the unlocked ${DEVICE} sees your entries.`))), go);
-  gate(h('h1', null, joins ? doc.own ? 'Open the copy' : 'Unlock the shared file' : 'Unlock your expenses'), h('p', { className:'soft' }, note || (kept ? `Your entries are kept only ${HERE}.` : `${doc.own ? 'Copy' : 'File'} from ${moment(doc.saved)}.`) + (joins ? ` ${doc.own ? '' : 'Its password was chosen in the app. '}What you entered here is added.` : '')), form,
-    h('div', { style:'text-align:center;margin-top:10px' }, kept ? link('Forgot the password?', () => startOver('Without the password nobody can open these entries, and it cannot be recovered.')) : text === S.file ? !folder.dir && chooser('Get the latest file', '', x => { err.textContent = x; }) : S.file && link('Back', () => S.k ? (gateDone(), render()) : gateUnlock(S.file))));
+  gate(h('h1', null, joins ? doc.own ? 'Open the copy' : 'Unlock the shared file' : 'Unlock your expenses'), h('p', { className:'soft' }, note || (kept ? `Your entries are kept only ${HERE}.` : `${doc.own ? 'Copy' : 'File'} from ${moment(doc.saved)}.`) + (joins ? ` ${doc.own ? '' : 'Its password was chosen in the app. '}${S.pending.size ? 'What you entered here is added.' : ''}` : '')), form,
+    h('div', { style:'text-align:center;margin-top:10px' }, kept ? link('Forgot the password?', () => startOver('Without the password nobody can open these entries, and it cannot be recovered.')) : text === S.file ? !folder.dir && chooser('Get the latest file', '', x => { err.textContent = x; }) : link('Back', () => first ? gateOpen() : S.k ? (gateDone(), render()) : gateUnlock(S.file))));
   if (matchMedia('(pointer:fine)').matches) a.focus();
 }
-function forget() { S.k = S.book = null; S.base = S.rows = []; S.pending = new Map(); closeAll(); $('main').replaceChildren(); $('head').replaceChildren(); $('nav').replaceChildren(); $('toast').classList.remove('on'); $('toast').replaceChildren(); if ($('ask').open) $('ask').close(); }
+function forget() { started = 0; S.k = S.book = null; S.base = S.rows = []; S.pending = new Map(); closeAll(); $('main').replaceChildren(); $('head').replaceChildren(); $('nav').replaceChildren(); $('toast').classList.remove('on'); $('toast').replaceChildren(); if ($('ask').open) $('ask').close(); }
 const wipe = async () => { try { await store.put({ file:null, mine:null, key:null, own:null, count:0, dir:null, myfile:null }); } catch (e) { return toast(fail(e)); } location.reload(); };
 const startOver = why => ask('Delete everything and start over?', `${why} Everything you entered ${HERE} is deleted. Copies that you saved stay and can be opened with their password.`, 'Delete and start over', wipe);
 function lock(note) { if (S.own === 1) return; S.stay = false; store.put({ key:null }).catch(() => {}); forget(); gateUnlock(S.file, note); }
@@ -982,19 +984,21 @@ function elsewhere() { forget(); gate(h('h1', null, 'Open in another window'), h
 
 /* ============================================================ moving around: iOS's back swipe closes the top layer
    A layer is a sub page or a sheet. They open and close at once; the browser's history is brought to the same
-   depth afterwards, one step at a time, because it answers late. */
+   depth afterwards, one step at a time, because it answers late.
+   started: a book was just begun without a file; then one more step back leads to the first screen. */
 const layers = [];
-let moving = 0;
+let moving = 0, started = 0;
 function sync() {
   if (moving) return;
-  const have = history.state && history.state.n || 0, want = layers.length;
+  const have = history.state && history.state.n || 0, want = layers.length + started;
   for (let n = have + 1; n <= want; n++) history.pushState({ n }, '');
   if (have > want) { moving = setTimeout(() => { moving = 0; sync(); }, 700); history.go(want - have); }
 }
 addEventListener('popstate', () => {
   if (moving) { clearTimeout(moving); moving = 0; return sync(); }
   const n = history.state && history.state.n || 0;
-  while (layers.length > n && layers[layers.length - 1]() !== false) layers.pop();
+  while (layers.length && layers.length + started > n && layers[layers.length - 1]() !== false) layers.pop();
+  if (started > n && !layers.length) { started = 0; gateOpen(); }
   sync();                                          // also when a sheet wants to stay, or after a swipe forward
 });
 function layer(close) { layers.push(close); sync(); }
@@ -1114,7 +1118,7 @@ function render() {
 for (const m of [wide, roomy]) m.addEventListener('change', () => { if (S.k && $('gate').hidden) render(); });
 function go(id) { const same = S.tab === id && !S.sub.length; closeAll(); S.tab = id; render(); scrollTo({ top:0, behavior:same ? 'smooth' : 'auto' }); }
 function showPerson(id) { if (!wide.matches) return openSub({ type:'person', id }); S.person = id; if (S.tab !== 'people' || S.sub.length) go('people'); else render(); }
-const heading = (head, title, ...actions) => head.replaceChildren(S.sub.length ? iconBtn('back', 'Back', back) : '', h('h1', null, title), ...actions, S.sub.length || wide.matches ? '' : iconBtn('settings', 'Settings', openSettings));
+const heading = (head, title, ...actions) => head.replaceChildren(S.sub.length ? iconBtn('back', 'Back', back) : S.own && S.tab === 'home' ? iconBtn('back', 'Back to the first screen', toStart) : '', h('h1', null, title), ...actions, S.sub.length || wide.matches ? '' : iconBtn('settings', 'Settings', openSettings));
 function banner() {
   const n = unsent(), box = (text, label, fn) => h('div', { id:'banner' }, h('span', { className:'grow' }, text), btn(label, '', fn));
   if (S.own) return n >= 25 ? box(`${n} changes are only ${HERE}`, 'Save a copy', saveCopy) : null;

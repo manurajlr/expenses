@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- The page may not send anything anywhere: it can only load its own files. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
+<!-- The page loads only its own files. It can send only to Google's script service, where the user's own script keeps the encrypted files (linkWay). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -820,29 +820,66 @@ const gone = r => ({ i:r.i, k:r.k, x:1, ...(r.k === 'person' ? { name:r.name, ph
 /* Everything that is changed here goes through this: kept on the device first, then shown. */
 const commit = (rows, text, undo) => alone(() => change(rows, text, undo)).then(() => folder.soon());
 async function change(rows, text, undo) {
-  const before = S.pending, sent = S.sent, now = Date.now(), next = new Map(before);
+  const before = S.pending, sent = S.sent, now = Date.now(), next = new Map(before), was = undo && rows.map(r => S.book.by.get(r.i) || gone(r));
   rows.forEach(r => { const old = S.book.by.get(r.i); next.set(r.i, { ...clean(r), t:Math.max(now, old ? old.t + 1 : 0) }); });
   S.pending = next;
   try { await persist(); } catch (e) { S.pending = before; S.sent = sent; throw Error(`This change could not be kept (${fail(e)}).`); }
   refresh();
-  if (text) toast(text, undo && 'Undo', () => alone(async () => { if (S.pending !== next || S.sent !== sentNow) return toast('Too late to undo this here');
-    S.pending = before; S.sent = sent; try { await persist(); refresh(); toast('Undone'); } catch (e) { toast(fail(e)); } }));
+  if (text) toast(text, undo && 'Undo', () => alone(async () => { try {
+    if (S.pending === next && S.sent === sentNow) { S.pending = before; S.sent = sent; await persist(); refresh(); }
+    else await change(was);                          // it has left this device: the old contents follow as a later change
+    toast('Undone'); } catch (e) { toast(fail(e)); } }).then(() => folder.soon()));
   const sentNow = S.sent;
 }
 
-/* ============================================================ the Drive folder itself (Chrome and Edge on a computer)
-   The browser lets the page read and write in one folder that the user chooses. Then the shared file is read
-   when it changes, and what is changed here goes there as a file of its own, as from a phone. */
+/* ============================================================ the Drive folder itself
+   The shared file is read when it changes, and what is changed here goes there as a file of its own. Two ways lead there:
+   dirWay    Chrome and Edge on a computer let the page read and write in one folder that the user chooses.
+   linkWay   Everywhere else, so on every phone, a small script in the user's own Google account does it (direct.py). Its
+             address and key come with the shared file, so they are known once that was opened. Nothing but encrypted files
+             goes there and back. */
 const canFolder = PC && 'showDirectoryPicker' in window, MAIN = 'expenses.vault';
-const changesName = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `phone-changes-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.vault.txt`; };
+const changesName = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `phone-changes-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${newId().slice(0, 4)}.vault.txt`; };
+const SCRIPT_URL = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]{20,200}\/exec$/;
+const goodLink = l => l && SCRIPT_URL.test(l.url) && /^[\w-]{20,80}$/.test(l.key) ? { url:l.url, key:l.key } : null;
+/* look and save -> { stamp, text } of the shared file, the text only if it is not the one that is known.
+   late: how long a file of ours may be missing before it is saved again. Google Drive is slow to show everything. */
+const dirWay = {
+  late:0, every:0,
+  async look() { const f = await (await folder.dir.getFileHandle(MAIN)).getFile(), stamp = `${f.lastModified}/${f.size}`; return stamp === folder.stamp ? { stamp } : { stamp, text:await f.text() }; },
+  async has(name) { try { await folder.dir.getFileHandle(name); return true; } catch { return false; } },
+  async save(name, text, old) {
+    const w = await (await folder.dir.getFileHandle(name, { create:true })).createWritable();
+    await w.write(text); await w.close();
+    for (const n of old) await folder.dir.removeEntry(n).catch(() => {});      // the new one holds all of it
+    return {};
+  },
+};
+const linkWay = {
+  late:90000, every:59000, files:[], stop:null,
+  async ask(more) {
+    const body = JSON.stringify({ key:folder.link.key, stamp:folder.stamp, ...more }), stop = this.stop = new AbortController(), timer = setTimeout(() => stop.abort(), 45000);
+    let r;
+    // As plain text: for anything else the browser would first ask Google's server, which does not answer that.
+    try { r = await (await fetch(folder.link.url, { method:'POST', body, credentials:'omit', cache:'no-store', keepalive:body.length < 50000, signal:stop.signal })).json(); }
+    catch { throw Object.assign(Error('Google Drive could not be reached.'), { away:true }); }
+    finally { clearTimeout(timer); }
+    if (r.error) throw Object.assign(Error({ key:`The connection to Google Drive is no longer valid. Set it up again in ${APP}.`, folder:`${MAIN} cannot be found in Google Drive.` }[r.error] || `Google Drive could not be used (${r.error}).`), { plain:true, wait:r.error === 'folder' });
+    this.files = r.files || []; return r;
+  },
+  look() { return this.ask(); },
+  async has(name) { return this.files.includes(name); },
+  save(name, text, old) { return this.ask({ save:{ name, text, old } }); },
+};
 const folder = {
-  dir:null, ready:false, stamp:'', mine:'', busy:false, again:false, at:0, problem:'', other:null, told:'', timer:0,
+  dir:null, ready:false, link:null, stamp:'', mine:'', old:[], busy:false, again:false, at:0, tried:0, problem:'', away:false, waited:false, gone:0, other:null, told:'', timer:0,
+  get way() { return S.own ? null : this.dir ? this.ready ? dirWay : null : this.link ? linkWay : null; },
   async pick() {
     const d = await showDirectoryPicker({ id:'expenses', mode:'readwrite' });
     let f; try { f = await d.getFileHandle(MAIN); } catch { throw Error(`There is no ${MAIN} in this folder. Choose the folder “Expense Tracker” in My Drive.${S.file ? '' : ' Or start without a file.'}`); }
     return [await (await f.getFile()).text(), d];
   },
-  async use(d) { Object.assign(this, { dir:d, ready:true, stamp:'', mine:'', problem:'', other:null }); await store.put({ dir:d, myfile:null }); },      // once its file is open
+  async use(d) { Object.assign(this, { dir:d, ready:true, stamp:'', mine:'', old:[], problem:'', other:null }); await store.put({ dir:d, myfile:null, oldfiles:null, stamp:null }); },      // once its file is open
   async allow(ask) {                               // asking needs a click
     if (!this.dir) return false;
     const how = { mode:'readwrite' };
@@ -850,24 +887,40 @@ const folder = {
     if (is !== 'granted' && ask) is = await this.dir.requestPermission(how);
     return this.ready = is === 'granted';
   },
-  async connect() { try { if (await this.allow(true)) { this.stamp = ''; await this.sync(); } this.tell(); toast(this.ready ? this.problem || 'Up to date' : 'The browser did not allow it'); } catch (e) { toast(fail(e)); } },
-  async leave() { Object.assign(this, { dir:null, ready:false, mine:'', problem:'', other:null }); await store.put({ dir:null, myfile:null }).catch(() => {}); render(); },
-  soon() { clearTimeout(this.timer); if (this.ready) this.timer = setTimeout(() => this.sync(), 250); },
-  async sync() {
-    if (!this.ready || !S.k || this.other) return;
-    if (this.busy) { this.again = true; return; }
-    this.busy = true;
+  async connect() {
     try {
-      const f = await (await this.dir.getFileHandle(MAIN)).getFile(), stamp = `${f.lastModified}/${f.size}`;
-      if (stamp !== this.stamp) { const text = await f.text(); if (text !== S.file) await this.news(text); this.stamp = stamp; }
-      // Taken away without being in the shared file, by whatever accident: save it once more.
-      if (this.mine && S.pending.size && !unsent() && !await this.has(this.mine)) S.sent = {};
-      if (unsent()) await this.save();
-      this.problem = ''; this.at = Date.now();
+      if (this.dir) { if (!await this.allow(true)) { this.tell(); return toast('The browser did not allow it'); } this.stamp = ''; }
+      await this.sync(); while (this.busy) await new Promise(ok => setTimeout(ok, 100));
+      this.tell(); toast(this.problem || (S.k ? statusText() : ''));
+    } catch (e) { toast(fail(e)); }
+  },
+  /* Without the folder the link counts again, if there is one; without the link it goes by hand. */
+  async leave() { Object.assign(this, { link:this.dir ? this.link : null, dir:null, ready:false, stamp:'', mine:'', old:[], problem:'', away:false, other:null }); await store.put({ dir:null, myfile:null, oldfiles:null, stamp:null, link:this.link }).catch(() => {}); render(); this.soon(); },
+  soon() { clearTimeout(this.timer); if (this.way) this.timer = setTimeout(() => this.sync(), this.dir ? 250 : 400); },
+  poll(ms) { if (this.way && (unsent() || Date.now() - this.tried >= Math.min(ms, this.way.every))) this.sync(); },
+  async sync() {
+    const way = this.way;
+    if (!way || !S.k || this.other) return;
+    if (this.busy) { this.again = true; return; }
+    this.busy = true; this.tried = Date.now(); this.tell();
+    try {
+      // Through the link every question takes a second or two, so what waits here goes along with it.
+      const got = way === linkWay && unsent() ? await this.save(way) : await way.look();
+      if (S.k && this.way === way) {                  // locked meanwhile: nothing more to do
+        if (got.text !== undefined) { if (got.text !== S.file) await this.news(got.text); this.stamp = got.stamp; if (way === linkWay && got.text === S.file) await store.put({ stamp:got.stamp }); }
+        // Taken away without being in the shared file, by whatever accident: save it once more.
+        if (!this.mine || !S.pending.size || unsent() || await way.has(this.mine)) this.gone = 0;
+        else if (Date.now() - (this.gone ||= Date.now()) >= way.late) { this.gone = 0; S.sent = {}; }
+        if (unsent()) { if (way === dirWay) await this.save(way); else this.again = true; }
+        this.at = Date.now();
+      }
+      this.problem = ''; this.away = this.waited = false;
     } catch (e) {
       if (e && e.name === 'NotAllowedError') this.ready = false;
       if (e && e.name === 'NotReadableError' && !this.again) { this.busy = false; this.stamp = ''; setTimeout(() => this.sync(), 1500); return; }      // just being replaced
-      this.problem = e && e.name === 'NotFoundError' ? `${MAIN} cannot be found in the folder. Is Google Drive running?` : `The folder could not be used (${fail(e)}).`;
+      if (e && e.wait && !this.waited) { this.waited = true; this.busy = false; setTimeout(() => this.sync(), 4000); return; }      // the same, seen through Google
+      this.away = !!(e && e.away);
+      if (!this.away || !this.again) this.problem = e && e.name === 'NotFoundError' ? `${MAIN} cannot be found in the folder. Is Google Drive running?` : e && (e.away || e.plain) ? e.message : `The folder could not be used (${fail(e)}).`;
     }
     this.busy = false; this.tell();
     if (this.again) { this.again = false; this.soon(); }
@@ -878,26 +931,26 @@ const folder = {
     if (!sameKey(S.k, doc)) { this.other = text; return; }
     await enter(S.k, text);
   },
-  async has(name) { try { await this.dir.getFileHandle(name); return true; } catch { return false; } },
-  async save() {
-    const [rows, text] = await alone(() => [[...S.pending.values()], S.mine]), old = this.mine;
-    let name = changesName(); if (name === old) name = name.replace('.vault', '-2.vault');
-    const w = await (await this.dir.getFileHandle(name, { create:true })).createWritable();
-    await w.write(text); await w.close();
-    this.mine = name; await store.put({ myfile:name });
-    if (old) await this.dir.removeEntry(old).catch(() => {});             // the new one holds all of it
-    await alone(async () => { S.sent = Object.fromEntries(rows.map(r => [r.i, r.t])); await persist(); });
+  async save(way) {
+    const [rows, text] = await alone(() => [[...S.pending.values()], S.mine]), name = changesName();
+    // The name is kept before it is used: if the answer gets lost, the next file still takes this one's place.
+    this.old = [...new Set([...this.old, this.mine])].filter(Boolean); this.mine = name; await store.put({ myfile:name, oldfiles:this.old });
+    const got = await way.save(name, text, this.old);
+    this.old = []; await store.put({ oldfiles:null });
+    await alone(async () => { if (!S.k) return; S.sent = Object.fromEntries(rows.map(r => [r.i, r.t])); await persist(); });
+    return got;
   },
   tell() {
-    const now = JSON.stringify([this.ready, this.problem, !!this.other]);
+    const now = JSON.stringify([this.ready, !!this.link, this.problem, !!this.other]);
     if (now !== this.told) { this.told = now; if (S.k && !$('gate').children.length) render(); }
-    if ($('status')) $('status').textContent = statusText();
+    if (S.k) document.querySelectorAll('.status').forEach(x => { x.textContent = statusText(); });
   },
 };
 function statusText() {
   const n = S.pending.size;
   if (S.own) return `Kept only ${HERE}`;
-  if (!folder.ready) return S.file ? `File from ${moment(parseDoc(S.file).saved)}` : '';
+  if (!folder.way) return S.file ? `File from ${moment(parseDoc(S.file).saved)}` : '';
+  if (folder.problem) return unsent() ? `${plural(unsent(), 'change')} not in Google Drive yet` : `No connection. File from ${moment(parseDoc(S.file).saved)}`;
   return unsent() ? 'Saving…' : n ? `${plural(n, 'change')} saved. ${n === 1 ? 'It waits' : 'They wait'} for the app.` : folder.at ? `Up to date, ${clock(folder.at)}` : 'Connected';
 }
 
@@ -906,6 +959,20 @@ function gate(...kids) { $('app').hidden = true; $('gate').hidden = false; $('ga
 function gateDone() { $('gate').hidden = true; $('gate').replaceChildren(); $('app').hidden = false; }
 function fileInput(fn, accept, multiple) { const f = h('input', { type:'file', hidden:true, accept, multiple }); f.onchange = () => { const list = [...f.files]; f.value = ''; if (list.length) fn(list); }; return f; }
 const chooser = (label, cls, onError) => { const f = fileInput(async ([x]) => { try { await take(await x.text()); } catch (e) { onError(fail(e)); } }); return [btn(label, cls, () => f.click()), f]; };
+/* The newest file by the link, also while locked; by hand if that does not work. */
+function latest(onError) {
+  if (!folder.link) return chooser('Get the latest file', '', onError);
+  const hand = h('div', { hidden:true, style:'margin-top:10px' }, chooser('Choose the file by hand', '', onError));
+  const b = btn('Get the latest file', '', async () => { b.disabled = true; b.textContent = 'Getting it…'; onError('');
+    try {
+      const got = await linkWay.ask({ stamp:'' }), typed = $('pw') && $('pw').value;
+      if (S.k) return folder.sync();                   // unlocked meanwhile
+      if (got.text === S.file) gateUnlock(S.file, 'You have the latest file already.'); else await take(got.text);
+      if ($('pw') && typed) $('pw').value = typed;
+    } catch (e) { onError(fail(e)); hand.hidden = false; }
+    b.disabled = false; b.textContent = 'Get the latest file'; });
+  return [b, hand];
+}
 const folderBtn = (label, cls, onError) => btn(label, cls, async () => { try { await take(...await folder.pick()); } catch (e) { if (!e || e.name !== 'AbortError') onError(fail(e)); } });
 function gateOpen(msg) {
   const err = h('p', { className:'error', role:'alert' }, msg), tip = IOS && navigator.standalone === false, bad = x => { err.textContent = x; };
@@ -952,7 +1019,10 @@ const enter = (k, text, own) => alone(async () => {
   S.own = !from.own ? 0 : own || (news ? 2 : S.own);
   S.pending = C.stillPending(data.rows, pending); S.base = data.rows; S.owner = data.owner || ''; S.file = text; S.k = k;
   if (S.own === 1) S.stay = true;                    // there is no password to ask for
-  await persist({ key:S.stay ? k : null, own:S.own || null });
+  // An app from before the link does not write anything about it: then what is known stays.
+  const link = S.own ? null : 'link' in data ? goodLink(data.link) : folder.link;
+  if (JSON.stringify(link) !== JSON.stringify(folder.link)) { folder.link = link; if (!folder.dir) folder.stamp = ''; }
+  await persist({ key:S.stay ? k : null, own:S.own || null, link });
   refresh();
 });
 function gateUnlock(text, note, dir) {
@@ -968,11 +1038,11 @@ function gateUnlock(text, note, dir) {
     h('input', { type:'text', autocomplete:'username', value:'Expense Tracker', tabIndex:-1, ariaHidden:'true', style:'position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0;pointer-events:none' }),
     field('Password', a), err, h('label', { className:'switch' }, stay, h('span', null, `Stay unlocked on this ${DEVICE}`, h('span', { className:'soft small', style:'display:block' }, PC ? 'Then anyone who can use this browser sees your entries.' : `Then anyone who can use the unlocked ${DEVICE} sees your entries.`))), go);
   gate(h('h1', null, joins ? doc.own ? 'Open the copy' : 'Unlock the shared file' : 'Unlock your expenses'), h('p', { className:'soft' }, note || (kept ? `Your entries are kept only ${HERE}.` : `${doc.own ? 'Copy' : 'File'} from ${moment(doc.saved)}.`) + (joins ? ` ${doc.own ? '' : 'Its password was chosen in the app. '}${S.pending.size ? 'What you entered here is added.' : ''}` : '')), form,
-    h('div', { style:'text-align:center;margin-top:10px' }, kept ? link('Forgot the password?', () => startOver('Without the password nobody can open these entries, and it cannot be recovered.')) : text === S.file ? !folder.dir && chooser('Get the latest file', '', x => { err.textContent = x; }) : link('Back', () => first ? gateOpen() : S.k ? (gateDone(), render()) : gateUnlock(S.file))));
+    h('div', { style:'text-align:center;margin-top:10px' }, kept ? link('Forgot the password?', () => startOver('Without the password nobody can open these entries, and it cannot be recovered.')) : text === S.file ? !folder.dir && latest(x => { err.textContent = x; }) : link('Back', () => first ? gateOpen() : S.k ? (gateDone(), render()) : gateUnlock(S.file))));
   if (matchMedia('(pointer:fine)').matches) a.focus();
 }
 function forget() { started = 0; S.k = S.book = null; S.base = S.rows = []; S.pending = new Map(); closeAll(); $('main').replaceChildren(); $('head').replaceChildren(); $('nav').replaceChildren(); $('toast').classList.remove('on'); $('toast').replaceChildren(); if ($('ask').open) $('ask').close(); }
-const wipe = async () => { try { await store.put({ file:null, mine:null, key:null, own:null, count:0, dir:null, myfile:null }); } catch (e) { return toast(fail(e)); } location.reload(); };
+const wipe = async () => { try { await store.put({ file:null, mine:null, key:null, own:null, count:0, dir:null, myfile:null, oldfiles:null, link:null, stamp:null }); } catch (e) { return toast(fail(e)); } location.reload(); };
 const startOver = why => ask('Delete everything and start over?', `${why} Everything you entered ${HERE} is deleted. Copies that you saved stay and can be opened with their password.`, 'Delete and start over', wipe);
 function lock(note) { if (S.own === 1) return; S.stay = false; store.put({ key:null }).catch(() => {}); forget(); gateUnlock(S.file, note); }
 /* One open page at a time: two would overwrite what the other one keeps. */
@@ -1109,7 +1179,7 @@ function render() {
   const item = (id, name, ic, fn) => h('button', { type:'button', ariaCurrent:here === id ? 'page' : null, onclick:fn }, icon(ic), name), tabs = TABS.map(([id, name, ic]) => item(id, name, ic, () => go(id)));
   const who = sub && sub.type === 'person' ? sub.id : big && S.tab === 'people' && !sub ? S.person : null;
   const add = h('button', { type:'button', className:'add', ariaLabel:big ? null : 'Add an entry', onclick:() => openEntry(null, who ? { kind:'gave', person:who } : S.tab === 'people' ? { kind:'gave' } : {}) }, icon('plus'), big && 'Add entry');
-  $('nav').replaceChildren(...(big ? [h('div', { className:'logo' }, h('img', { src:'icon.png', alt:'' }), 'Expense Tracker'), add, ...tabs, h('span', { className:'grow' }), item('import', 'Import', 'import', openImport), item('settings', 'Settings', 'settings', openSettings), h('p', { id:'status', role:'status' }, statusText())]
+  $('nav').replaceChildren(...(big ? [h('div', { className:'logo' }, h('img', { src:'icon.png', alt:'' }), 'Expense Tracker'), add, ...tabs, h('span', { className:'grow' }), item('import', 'Import', 'import', openImport), item('settings', 'Settings', 'settings', openSettings), h('p', { id:'status', className:'status', role:'status' }, statusText())]
     : [...tabs.slice(0, 2), add, ...tabs.slice(2)]));
   main.replaceChildren(banner() || '', ...(sub ? SUBS[sub.type](sub, head) : PAGES[S.tab](head)).flat(9).filter(Boolean));
   for (const [k, y] of scrolled) { const x = main.querySelector(`[data-keep="${k}"]`); if (x) x.scrollTop = y; }
@@ -1124,7 +1194,7 @@ function banner() {
   if (S.own) return n >= 25 ? box(`${n} changes are only ${HERE}`, 'Save a copy', saveCopy) : null;
   if (folder.other) return box('The password of the shared file was changed.', 'Enter it', () => gateUnlock(folder.other));
   if (folder.dir && !folder.ready) return box('The browser needs your OK to use the Drive folder again.', 'Connect', () => folder.connect());
-  if (folder.ready) return folder.problem ? box(folder.problem, 'Try again', () => folder.connect()) : null;
+  if (folder.way) return !folder.problem || (folder.away && !n) ? null : box(folder.away ? `${n === 1 ? '1 change is' : `${n} changes are`} only ${HERE} for now. ${folder.problem}` : folder.problem, 'Try again', () => folder.connect());
   return n ? box(n === 1 ? `1 change is only on this ${DEVICE}` : `${n} changes are only on this ${DEVICE}`, 'Save to Drive', toDrive) : null;
 }
 const PAGES = {
@@ -1141,6 +1211,7 @@ const PAGES = {
     const side = [due.length > 0 && card('Maturing soon', null, h('ul', { className:'items' }, due.map(x => h('li', null, h('div', { className:'it' }, h('span', { className:'grow' }, h('b', null, x.name), h('span', { className:'sub' }, x.days_left <= 0 ? `Matured on ${C.niceDate(x.maturity_date)}` : `${C.niceDate(x.maturity_date)} · in ${plural(x.days_left, 'day')}`)), h('b', { className:'end num' }, C.inr(x.maturity_value))))))),
       most.length > 0 && card('Largest balances', link('See all', () => show('all')), h('ul', { className:'items' }, most.map(personItem)))].filter(Boolean);
     return [
+      folder.way && !wide.matches && h('p', { className:'status small soft', role:'status', style:'margin:0 2px 10px' }, statusText()),
       h('section', { className:'card hero' }, h('div', null, h('span', { className:'small soft' }, 'Net worth'), h('div', { className:'big num' }, C.inr(s.net))),
         h('dl', { className:'num' }, [['Cash & bank', s.cash], ['Investments', s.investments]].map(([n, v]) => h('div', null, h('dt', null, n), h('dd', null, C.inr(v)))))),
       h('div', { className:'tiles' }, tile('You’ll get', C.inr(s.get), get ? 'from ' + plural(get, 'person', 'people') : 'nothing pending', s.get ? 'good' : '', () => show('get')),
@@ -1248,14 +1319,18 @@ const SUBS = {
     const doc = parseDoc(S.file), n = unsent(), wait = S.pending.size - n, err = h('p', { className:'error', role:'alert' }), bad = x => { err.textContent = x; }, gap = () => h('div', { style:'height:10px' });
     const stay = h('input', { type:'checkbox', checked:S.stay, onchange:async () => { S.stay = stay.checked; try { await store.put({ key:S.stay ? S.k : null }); toast(S.stay ? `Stays unlocked on this ${DEVICE}` : 'Asks for the password again'); } catch (e) { toast(fail(e)); } } });
     const byHand = [chooser('Get the latest file', 'wide', bad), gap(), btn('Save my changes to Drive', 'wide' + (n ? ' primary' : ''), toDrive),
-      h('p', { className:'small soft', style:'margin-top:12px' }, S.pending.size ? [n && `${plural(n, 'change')} only on this ${DEVICE}.`, wait > 0 && `${plural(wait, 'change')} saved to Drive, not yet in your file. ${APP[0].toUpperCase() + APP.slice(1)} adds ${wait === 1 ? 'it' : 'them'} when it is open; then get the latest file.`].filter(Boolean).join(' ') : 'Everything you changed here is in the shared file.')];
+      h('p', { className:'small soft', style:'margin-top:12px' }, S.pending.size ? [n && `${plural(n, 'change')} only on this ${DEVICE}.`, wait > 0 && `${plural(wait, 'change')} saved to Drive, not yet in your file. ${APP[0].toUpperCase() + APP.slice(1)} adds ${wait === 1 ? 'it' : 'them'} when it is open; then get the latest file.`].filter(Boolean).join(' ') : 'Everything you changed here is in the shared file.'),
+      !folder.link && h('p', { className:'small soft', style:'margin-top:12px' }, `This can go by itself, without choosing and saving files. Set it up once in ${APP}: Settings, “Save from the phone…”.`)];
     const shared = folder.dir ? [h('p', { className:'soft', style:'margin-bottom:12px' }, folder.ready ? `Connected with the folder “${folder.dir.name}”. New entries arrive by themselves, and yours are saved there at once. ${APP[0].toUpperCase() + APP.slice(1)} adds them to the shared file while it is open.` : 'The browser needs your OK to use the Drive folder again.'), err,
         btn(folder.ready ? 'Check now' : 'Connect', folder.ready ? 'wide' : 'primary wide', () => folder.connect()), gap(), btn('Stop using the folder', 'wide', () => folder.leave())]
+      : folder.link ? [h('p', { className:'soft', style:'margin-bottom:12px' }, `Connected with Google Drive. What you add is saved there by itself, and new entries arrive while this page is open. ${APP[0].toUpperCase() + APP.slice(1)} adds yours to the shared file while it is open.`),
+        h('p', { className:'status', style:'margin-bottom:12px;font-weight:600' }, statusText()), err, btn('Check now', 'wide', () => folder.connect()),
+        folder.problem && [h('p', { className:'soft', style:'margin:16px 0 12px' }, `${folder.problem} Until it works again, you can do it by hand.`), byHand, gap(), btn('Stop trying, do it by hand', 'wide', () => folder.leave())]]
       : [h('p', { className:'soft', style:'margin-bottom:12px' }, `You have the file from ${moment(doc.saved)}.`), err,
         canFolder && [h('p', { className:'soft', style:'margin-bottom:12px' }, 'This browser can use the Drive folder directly. Then nothing has to be chosen or saved by hand.'), folderBtn('Connect the folder', 'primary wide', bad), gap()], byHand];
     const own = S.own && [card('Your entries', null, h('p', { className:'soft', style:'margin-bottom:12px' }, `They are kept only ${HERE}, and are gone if ${!IOS ? 'the data of this browser is cleared' : navigator.standalone === false ? 'you do not open the page in Safari for seven days' : 'you delete the page from the Home Screen'}. Save a copy now and then, for example in Google Drive.`), btn('Save a copy', 'wide' + (n ? ' primary' : ''), saveCopy),
         h('p', { className:'small soft', style:'margin-top:12px' }, (S.last.copied ? `Last copy: ${moment(S.last.copied)}${n ? `, ${plural(n, 'change')} since then` : ''}.` : 'No copy yet.') + ' To open one on another device, choose it there as the file.')),
-      card('Use it with the app', null, h('p', { className:'soft', style:'margin-bottom:12px' }, `With the shared file of ${APP}, all your devices show the same entries. What you entered here is added to it, and nothing that is in it changes.`), err,
+      card('Use it with the app', null, h('p', { className:'soft', style:'margin-bottom:12px' }, `With the shared file of ${APP}, all your devices show the same entries. What you entered here is added to it, and nothing that is in it changes.${PC ? '' : ` This ${DEVICE} can then also save to Google Drive by itself: in the app, open Settings, “Save from the phone…”.`}`), err,
         canFolder ? [folderBtn('Choose folder', 'wide', bad), gap(), chooser('Choose only the file', 'wide', bad)] : chooser('Choose file', 'wide', bad))];
     const locks = S.own === 1 ? [h('p', { className:'soft', style:'margin-bottom:12px' }, PC ? 'Anyone who can use this browser sees your entries.' : `Anyone who can use the unlocked ${DEVICE} sees your entries.`), btn('Lock with a password', 'wide', () => openPassword('Lock with a password', 'It is asked after five minutes without use and when the page was closed.', async () => {
         S.stay = false; await store.put({ key:null }); render(); toast('It asks for the password from now on'); }))]
@@ -1467,9 +1542,12 @@ async function toDrive() {
 const idle = () => { if (S.k && !S.stay && Date.now() - S.touched >= LOCK_MS) lock('Locked after five minutes without use.'); };
 setInterval(idle, 5000);
 let day = today(), installer = null;
-document.addEventListener('visibilitychange', () => { idle(); if (document.hidden || !S.k) return; folder.sync(); if (day !== today()) { day = today(); if (!$('sheet').open) render(); } });
-addEventListener('focus', () => folder.sync());
-setInterval(() => { if (!document.hidden) folder.sync(); }, 15000);
+document.addEventListener('visibilitychange', () => { idle(); if (!S.k) return; if (document.hidden) { if (unsent()) folder.sync(); return; }      // before the phone puts the page to sleep
+  if (folder.busy && Date.now() - folder.tried > 8000 && linkWay.stop) { folder.again = true; linkWay.stop.abort(); }      // a question from before it slept
+  folder.poll(2000); if (day !== today()) { day = today(); if (!$('sheet').open) render(); } });
+addEventListener('focus', () => { if (S.k) folder.poll(2000); });
+addEventListener('online', () => { if (S.k) folder.sync(); });
+setInterval(() => { if (!document.hidden && S.k) folder.poll(Infinity); }, 15000);
 addEventListener('beforeinstallprompt', e => { installer = e; const v = S.sub[S.sub.length - 1]; if (S.k && v && v.type === 'settings' && !$('sheet').open) render(); });
 addEventListener('appinstalled', () => { installer = null; });
 async function begin(steal) {
@@ -1477,7 +1555,7 @@ async function begin(steal) {
   for (let i = 0; !free && i < 5; i++) { await new Promise(ok => setTimeout(ok, 200)); free = await only(); }     // the page that was just reloaded lets go
   if (!free) return elsewhere();
   let key, why = '';
-  try { S.file = await store.get('file') || null; S.own = await store.get('own') || 0; S.mine = await store.get('mine') || null; key = await store.get('key'); S.count = await store.get('count') ?? (S.mine ? 1 : 0); folder.dir = canFolder && await store.get('dir') || null; folder.mine = await store.get('myfile') || ''; }
+  try { S.file = await store.get('file') || null; S.own = await store.get('own') || 0; S.mine = await store.get('mine') || null; key = await store.get('key'); S.count = await store.get('count') ?? (S.mine ? 1 : 0); folder.dir = canFolder && await store.get('dir') || null; folder.mine = await store.get('myfile') || ''; folder.old = await store.get('oldfiles') || []; folder.link = goodLink(await store.get('link')); folder.stamp = !folder.dir && await store.get('stamp') || ''; }
   catch (e) { return gateOpen(`This browser’s storage could not be opened (${fail(e)}). In a private window nothing can be kept.`); }
   if (folder.dir) await folder.allow(false).catch(() => {});
   if (!S.file) return gateOpen();

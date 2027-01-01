@@ -52,6 +52,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 .link{color:var(--info);font-weight:600;min-height:44px;padding:0 4px}
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--ink);flex:none}
 .icon:active{background:var(--raised)}
+#drive{position:relative;color:var(--good)} #drive.waits{color:var(--bad)} #drive.icon svg{width:27px;height:27px}
+#drive b{position:absolute;top:2px;right:0;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:var(--surface);font-size:12px;line-height:18px;text-align:center}
 
 #gate{min-height:100dvh;display:grid;place-items:center;padding:28px 22px calc(28px + env(safe-area-inset-bottom))}
 #gate>div{width:100%;max-width:400px}
@@ -721,7 +723,8 @@ const ICONS = { home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1
   list:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/>', growth:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', plus:'<path d="M12 5v14M5 12h14"/>', back:'<path d="M15 5l-7 7 7 7"/>',
   settings:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>',
   edit:'<path d="M4 20h4L19.500 8.500l-4-4L4 16zM13 7l4 4"/>', out:'<path d="M7 17 17 7M9 7h8v8"/>', in:'<path d="M17 7 7 17M15 17H7V9"/>', check:'<path d="M4.500 12.500l5 5L19.500 7"/>', chat:'<path d="M4 20l1.300-4A8.500 8.500 0 1 1 8.500 19z"/>',
-  phone:'<path d="M6 3h3l2 5-2.500 1.500a12 12 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>', import:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', person:'<circle cx="10" cy="8" r="4"/><path d="M3 21c0-4 3-7 7-7M17 13v8M13 17h8"/>' };
+  phone:'<path d="M6 3h3l2 5-2.500 1.500a12 12 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>', import:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', saved:'<path d="M7 19a4.600 4.600 0 0 1-.7-9.150 6 6 0 0 1 11.600.6A4.300 4.300 0 0 1 17.500 19z"/><path d="M9 14.300l2.200 2.200 4-4"/>', save:'<path d="M7 19a4.600 4.600 0 0 1-.7-9.150 6 6 0 0 1 11.600.6A4.300 4.300 0 0 1 17.500 19z"/><path d="M12 16.700v-5M9.700 13.700 12 11.400l2.300 2.300"/>',
+  person:'<circle cx="10" cy="8" r="4"/><path d="M3 21c0-4 3-7 7-7M17 13v8M13 17h8"/>' };
 const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`; return t.content.firstChild; };
 const btn = (text, cls, onclick, ic) => h('button', { type:'button', className:'btn ' + (cls || ''), onclick }, ic && icon(ic), text);
 const link = (text, onclick) => h('button', { type:'button', className:'link', onclick }, text);
@@ -945,7 +948,7 @@ const folder = {
   tell() {
     const now = JSON.stringify([this.ready, !!this.link, this.problem, !!this.other]);
     if (now !== this.told) { this.told = now; if (S.k && !$('gate').children.length) render(); }
-    if (S.k) document.querySelectorAll('.status').forEach(x => { x.textContent = statusText(); });
+    if (S.k) { document.querySelectorAll('.status').forEach(x => { x.textContent = statusText(); }); driveAgain(); }
   },
 };
 function statusText() {
@@ -1190,14 +1193,50 @@ function render() {
 for (const m of [wide, roomy]) m.addEventListener('change', () => { if (S.k && $('gate').hidden) render(); });
 function go(id) { const same = S.tab === id && !S.sub.length; closeAll(); S.tab = id; render(); scrollTo({ top:0, behavior:same ? 'smooth' : 'auto' }); }
 function showPerson(id) { if (!wide.matches) return openSub({ type:'person', id }); S.person = id; if (S.tab !== 'people' || S.sub.length) go('people'); else render(); }
-const heading = (head, title, ...actions) => head.replaceChildren(S.sub.length ? iconBtn('back', 'Back', back) : S.own && S.tab === 'home' ? iconBtn('back', 'Back to the first screen', toStart) : '', h('h1', null, title), ...actions, S.sub.length || wide.matches ? '' : iconBtn('settings', 'Settings', openSettings));
+const heading = (head, title, ...actions) => head.replaceChildren(S.sub.length ? iconBtn('back', 'Back', back) : S.own && S.tab === 'home' ? iconBtn('back', 'Back to the first screen', toStart) : '', h('h1', null, title), ...actions, S.sub.length ? '' : driveBtn(), S.sub.length || wide.matches ? '' : iconBtn('settings', 'Settings', openSettings));
+/* The cloud at the top, asked for by the user: green when everything entered here is saved in Google Drive, red while something is
+   not. The tick and the number say the same for those who do not see the colours. A tap saves. */
+const byItself = () => !S.own && !!(folder.way || folder.dir);
+function driveText() {
+  const n = unsent(), are = n === 1 ? '1 change is' : `${n} changes are`;
+  if (n) return byItself() ? `${are} not in Google Drive yet` : `${are} only ${HERE}. Save to Drive`;
+  return !S.own ? 'Everything you added is in Google Drive' : S.last.copied ? `Everything is in the copy you saved ${moment(S.last.copied)}` : 'Nothing to save yet';
+}
+function driveBtn() {
+  const n = unsent(), text = driveText(), big = wide.matches;
+  return h('button', { type:'button', id:'drive', className:(big ? 'btn' : 'icon') + (n ? ' waits' : ''), ariaLabel:text, title:text, onclick:driveTap }, icon(n ? 'save' : 'saved'), big ? n ? `Save ${plural(n, 'change')}` : 'Saved' : n > 0 && h('b', { className:'num' }, n > 99 ? '99+' : n));
+}
+function driveAgain() {
+  const old = $('drive'); if (!old || old.ariaLabel === driveText()) return;
+  const had = document.activeElement === old, now = driveBtn(); old.replaceWith(now); if (had) now.focus();
+}
+function driveTap() {
+  if (folder.other) return gateUnlock(folder.other);
+  if (byItself()) return folder.connect();
+  return S.own ? openDrive() : unsent() ? toDrive() : toast(driveText());
+}
+/* No place in Google Drive is known yet. A phone cannot keep a path, so the shared file itself is chosen: it says where. */
+function openDrive() {
+  const err = h('p', { className:'error', role:'alert' }), n = unsent();
+  const use = async get => { err.textContent = ''; try { const [text, dir] = await get(); parseDoc(text); closeAll(); await take(text, dir); }
+    catch (e) { if (e && e.name === 'AbortError') return; if ($('sheet').open) err.textContent = fail(e); else toast(fail(e)); } };
+  const pick = fileInput(([x]) => use(async () => [await x.text()]));
+  openSheet('Save to Google Drive', h('p', { className:'soft', style:'margin-bottom:14px' }, canFolder ? 'Choose the folder “Expense Tracker” in your Google Drive once. What you entered is added there, and from then on it is saved by itself.'
+      : `Choose ${MAIN} in your Google Drive once (${IOS ? 'Browse, Google Drive, Expense Tracker' : PC ? 'My Drive, Expense Tracker' : 'menu ☰, Drive, Expense Tracker'}). It tells this page where to save, and what you entered is added to it.`), err,
+    canFolder ? btn('Choose the Drive folder', 'primary wide', () => use(() => folder.pick())) : [btn(`Choose ${MAIN}`, 'primary wide', () => pick.click()), pick],
+    h('h3', { style:'font-size:16px;margin:24px 0 6px' }, canFolder ? 'The folder is not there yet?' : 'The file is not there yet?'), h('p', { className:'soft', style:'margin-bottom:8px' }, `Make it once in ${APP}:`),
+    h('ol', { className:'soft', style:'margin:0;padding-left:22px' }, h('li', { style:'margin-bottom:6px' }, 'Settings, “Phone, browser and shared file”, Set up…, and choose a password.'),
+      !canFolder && h('li', { style:'margin-bottom:6px' }, `There too: “Save from the phone…”. Then ${PC ? 'this browser' : `this ${DEVICE}`} saves by itself, without a tap.`), h('li', null, 'Wait a minute, come back here and choose it above.')),
+    h('h3', { style:'font-size:16px;margin:24px 0 6px' }, 'Or only a copy'), h('p', { className:'soft', style:'margin-bottom:12px' }, n ? `${plural(n, 'change')} ${n === 1 ? 'is' : 'are'} only ${HERE}. A copy keeps ${n === 1 ? 'it' : 'them'} safe, but you choose the place yourself each time.` : driveText() + '.'),
+    btn('Save a copy now', 'wide', () => backThen(saveCopy)));
+}
 function banner() {
   const n = unsent(), box = (text, label, fn) => h('div', { id:'banner' }, h('span', { className:'grow' }, text), btn(label, '', fn));
   if (S.own) return n >= 25 ? box(`${n} changes are only ${HERE}`, 'Save a copy', saveCopy) : null;
   if (folder.other) return box('The password of the shared file was changed.', 'Enter it', () => gateUnlock(folder.other));
   if (folder.dir && !folder.ready) return box('The browser needs your OK to use the Drive folder again.', 'Connect', () => folder.connect());
   if (folder.way) return !folder.problem || (folder.away && !n) ? null : box(folder.away ? `${n === 1 ? '1 change is' : `${n} changes are`} only ${HERE} for now. ${folder.problem}` : folder.problem, 'Try again', () => folder.connect());
-  return n ? box(n === 1 ? `1 change is only on this ${DEVICE}` : `${n} changes are only on this ${DEVICE}`, 'Save to Drive', toDrive) : null;
+  return n >= 25 ? box(`${n} changes are only ${HERE}`, 'Save to Drive', toDrive) : null;       // fewer: the red cloud says it
 }
 const PAGES = {
   home(head) {

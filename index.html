@@ -741,6 +741,8 @@ const fail = e => String(e && e.message || e);
 /* What it runs on. An iPad calls itself a Mac, but a Mac has no touch screen. */
 const UA = navigator.userAgent, DEVICE = /iPhone/.test(UA) ? 'iPhone' : /iPad/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(UA) ? 'phone' : 'computer';
 const PC = DEVICE === 'computer', IOS = DEVICE === 'iPhone' || DEVICE === 'iPad', APP = 'the Expense Tracker app on your PC or Mac', HERE = PC ? 'in this browser' : `on this ${DEVICE}`;
+/* On an iPhone every browser runs on Safari's engine, with the same limits. IN_TAB: in the browser itself, not opened from the Home Screen. */
+const BROWSER = (/(CriOS|FxiOS|EdgiOS)/.exec(UA) || [])[1], BROWSER_NAME = { CriOS:'Chrome', FxiOS:'Firefox', EdgiOS:'Edge' }[BROWSER] || 'Safari', IN_TAB = () => IOS && (navigator.standalone === false || !!BROWSER && !navigator.standalone);
 const wide = matchMedia('(min-width:900px) and (min-height:500px)'), roomy = matchMedia('(min-width:1180px)');       // roomy: a table fits beside a list
 const clock = d => new Date(d).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }), moment = d => new Date(d).toLocaleString([], { dateStyle:'medium', timeStyle:'short' });
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -975,16 +977,16 @@ function latest(onError) {
 }
 const folderBtn = (label, cls, onError) => btn(label, cls, async () => { try { await take(...await folder.pick()); } catch (e) { if (!e || e.name !== 'AbortError') onError(fail(e)); } });
 function gateOpen(msg) {
-  const err = h('p', { className:'error', role:'alert' }, msg), tip = IOS && navigator.standalone === false, bad = x => { err.textContent = x; };
+  const err = h('p', { className:'error', role:'alert' }, msg), tip = IN_TAB(), bad = x => { err.textContent = x; };
   const made = ' The Expense Tracker app for Windows or Mac makes this file (Settings, “Phone, browser and shared file”).';
   gate(h('h1', null, PC ? 'Your expenses, in your browser' : `Your expenses, on your ${DEVICE}`), tip ? [h('p', { className:'soft' }, 'First add this page to the Home Screen. It then opens like an app and keeps your data.'),
-      h('ol', null, h('li', null, 'Tap Share in Safari’s bar.'), h('li', null, 'Tap “Add to Home Screen”.'), h('li', null, 'Open Expenses from the Home Screen and go on there.'))]
+      h('ol', null, h('li', null, `Tap Share in ${BROWSER_NAME}’s ${BROWSER ? 'address bar or menu' : 'bar'}.`), h('li', null, 'Tap “Add to Home Screen”.'), h('li', null, 'Open Expenses from the Home Screen and go on there.'))]
     : h('p', { className:'soft' }, (canFolder ? 'Choose the folder “Expense Tracker” in your Google Drive. The page then always shows the latest entries, and saves yours there by itself.'
       : PC ? `Choose ${MAIN} in the folder “Expense Tracker” of your Google Drive.` : IOS ? `Choose ${MAIN}: Browse, Google Drive, Expense Tracker.` : `Choose ${MAIN}: in the list of files open the menu ☰, then Drive, Expense Tracker.`) + made),
     err, canFolder ? folderBtn('Choose folder', 'primary wide', bad) : chooser('Choose file', tip ? 'wide' : 'primary wide', bad), canFolder && [h('div', { style:'height:10px' }), chooser('Choose only the file', 'wide', bad)],
     h('p', { className:'soft small', style:'margin:22px 0 10px' }, S.own && S.pending.size ? `What you entered is still ${HERE}. If you choose a file, it is added.` : `No file yet? Start anyway. Your entries are then kept only ${HERE}, and you can connect the file later without losing any.`),
     S.own ? btn('Go on without a file', 'wide', () => { gateDone(); started = 1; sync(); render(); scrollTo(0, 0); }) : btn('Start without a file', 'wide', () => tip
-      ? ask('Start here in Safari?', 'What you enter here does not move to the Home Screen, and Safari deletes it after seven days without a visit. It is better to add the page to the Home Screen first and start there.', 'Start here', () => startOwn(bad)) : startOwn(bad)));
+      ? ask(`Start here in ${BROWSER_NAME}?`, `What you enter here does not move to the Home Screen, and the ${DEVICE} may delete it after seven days without a visit. It is better to add the page to the Home Screen first and start there.`, 'Start here', () => startOwn(bad)) : startOwn(bad)));
 }
 const toStart = () => { started = 0; closeAll(); gateOpen(); };          // nothing is deleted
 /* A book without the shared file. Nobody has to choose a password for it: a random key, kept beside it. */
@@ -1328,7 +1330,7 @@ const SUBS = {
         folder.problem && [h('p', { className:'soft', style:'margin:16px 0 12px' }, `${folder.problem} Until it works again, you can do it by hand.`), byHand, gap(), btn('Stop trying, do it by hand', 'wide', () => folder.leave())]]
       : [h('p', { className:'soft', style:'margin-bottom:12px' }, `You have the file from ${moment(doc.saved)}.`), err,
         canFolder && [h('p', { className:'soft', style:'margin-bottom:12px' }, 'This browser can use the Drive folder directly. Then nothing has to be chosen or saved by hand.'), folderBtn('Connect the folder', 'primary wide', bad), gap()], byHand];
-    const own = S.own && [card('Your entries', null, h('p', { className:'soft', style:'margin-bottom:12px' }, `They are kept only ${HERE}, and are gone if ${!IOS ? 'the data of this browser is cleared' : navigator.standalone === false ? 'you do not open the page in Safari for seven days' : 'you delete the page from the Home Screen'}. Save a copy now and then, for example in Google Drive.`), btn('Save a copy', 'wide' + (n ? ' primary' : ''), saveCopy),
+    const own = S.own && [card('Your entries', null, h('p', { className:'soft', style:'margin-bottom:12px' }, `They are kept only ${HERE}, and are gone if ${!IOS ? 'the data of this browser is cleared' : IN_TAB() ? `${BROWSER_NAME}’s data is cleared, which the ${DEVICE} may also do by itself after seven days without a visit` : 'you delete the page from the Home Screen'}. Save a copy now and then, for example in Google Drive.`), btn('Save a copy', 'wide' + (n ? ' primary' : ''), saveCopy),
         h('p', { className:'small soft', style:'margin-top:12px' }, (S.last.copied ? `Last copy: ${moment(S.last.copied)}${n ? `, ${plural(n, 'change')} since then` : ''}.` : 'No copy yet.') + ' To open one on another device, choose it there as the file.')),
       card('Use it with the app', null, h('p', { className:'soft', style:'margin-bottom:12px' }, `With the shared file of ${APP}, all your devices show the same entries. What you entered here is added to it, and nothing that is in it changes.${PC ? '' : ` This ${DEVICE} can then also save to Google Drive by itself: in the app, open Settings, “Save from the phone…”.`}`), err,
         canFolder ? [folderBtn('Choose folder', 'wide', bad), gap(), chooser('Choose only the file', 'wide', bad)] : chooser('Choose file', 'wide', bad))];

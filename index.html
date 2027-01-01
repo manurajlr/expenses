@@ -310,10 +310,19 @@ const Core = (() => {
     income:['Salary', 'Business', 'Interest & dividends', 'Gifts', 'Refund', 'Other income'] };
   const startRows = () => [].concat.apply([], ['expense', 'income'].map(type => START[type].map(n => ({ i:`c:${type}:${nameKey(n)}`, k:'category', name:n, type:type, t:1 }))))
     .concat([['Cash', 'cash'], ['Bank account', 'savings']].map(a => ({ i:'a:' + nameKey(a[0]), k:'account', name:a[0], type:a[1], t:1 })));
+  /* The shared file was made from a copy of this very book (the app can do that): thing by thing, the later change counts. */
+  function follow(own, shared) {
+    const there = new Map(shared.map(r => [r.i, r])), out = new Map();
+    own.forEach(r => { const old = there.get(r.i); if (old ? r.t > old.t : !r.x) out.set(r.i, r); });
+    return out;
+  }
   /* Such a book meets the shared file -> Map of what to add to that. The two knew nothing of each other, so what is
      there stays as it is: a thing that both have comes from there (only gaps in a person's details are filled), and
      what was deleted here says nothing about there. The computer joins people who have two ids. */
-  function carry(own, shared, now) {
+  function carry(own, shared, now, its) {             // its: the shared file is known to come from this book
+    // So it is when both have an entry that somebody typed: its id is random. Ids of Khatabook entries are the same everywhere, and a deleted entry does not say which it was.
+    const typed = new Set(shared.filter(r => r.k === 'entry' && !r.key && !r.x).map(r => r.i));
+    if (its || own.some(r => r.k === 'entry' && !r.key && !r.x && typed.has(r.i))) return follow(own, shared);
     const there = new Map(shared.map(r => [r.i, r])), out = new Map(), used = new Set(), kb = new Set(), had = new Map(), listed = new Map();
     const live = shared.filter(r => !r.x), isKb = r => r.k === 'list' || (r.k === 'entry' && (r.key || '').indexOf('kb') === 0);
     const same = r => `${r.person}|${r.key.indexOf('kbopen|') === 0 ? 'kbopen|' + r.date : r.key}`, count = (k, n) => { had.set(k, (had.get(k) || 0) + n); return had.get(k); };
@@ -1006,7 +1015,7 @@ async function take(text, dir) {
     if (doc.saved < old.saved) throw Error(`This copy of the file is older than the one you have here. ${PC ? 'Check that Google Drive is running and up to date' : 'Open the Google Drive app once so that it catches up'}, then try again.`);
     if (!S.k && !sameKey(old, doc) && S.count) return ask('This file has another password', `${plural(S.count, 'change')} made here ${S.count === 1 ? 'is' : 'are'} not in it yet. To keep ${S.count === 1 ? 'it' : 'them'}, cancel and unlock with the old password first. If you no longer know it, go on without ${S.count === 1 ? 'it' : 'them'}.`, 'Go on without', () => { S.mine = null; S.count = 0; gateUnlock(text, '', dir); store.put({ mine:null, count:0 }).catch(() => {}); });
   }
-  if (sameKey(S.k, doc)) { const n = S.own ? 0 : S.pending.size; await enter(S.k, text); if (dir) await folder.use(dir); closeAll(); render(); const left = S.pending.size;
+  if (sameKey(S.k, doc)) { const n = S.own ? 0 : S.pending.size; await enter(S.k, text); if (dir) await folder.use(dir); if (!S.own) started = 0; closeAll(); render(); const left = S.pending.size;
     toast(n > left ? `Up to date. ${plural(n - left, 'change')} from here ${n - left === 1 ? 'is' : 'are'} in the shared file now.` : S.own ? 'Copy opened' : 'Up to date'); folder.soon(); }
   else gateUnlock(text, '', dir);
 }
@@ -1018,7 +1027,7 @@ const enter = (k, text, own) => alone(async () => {
     const doc = parseDoc(S.mine), mine = sameKey(k, doc) ? await unseal(k, doc) : { rows:[] };
     pending = new Map(mine.rows.map(r => [r.i, r])); S.sent = mine.sent || {}; S.people = mine.people || []; S.seen = mine.seen || 0; S.last = mine.last || {};
   } else if (S.own && news) {                        // kept without the shared file until now, and here it is; or a copy from another time
-    pending = from.own ? new Map(S.rows.map(r => [r.i, r])) : C.carry(S.rows, data.rows, Date.now()); S.sent = {}; S.people = []; S.seen = 0;
+    pending = from.own ? new Map(S.rows.map(r => [r.i, r])) : C.carry(S.rows, data.rows, Date.now(), sameKey(S.k, from)); S.sent = {}; S.people = []; S.seen = 0;
   }
   if (from.own && news && !own) S.last = { ...S.last, copied:Date.parse(from.saved) };
   S.own = !from.own ? 0 : own || (news ? 2 : S.own);
@@ -1225,7 +1234,7 @@ function openDrive() {
       : `Choose ${MAIN} in your Google Drive once (${IOS ? 'Browse, Google Drive, Expense Tracker' : PC ? 'My Drive, Expense Tracker' : 'menu ☰, Drive, Expense Tracker'}). It tells this page where to save, and what you entered is added to it.`), err,
     canFolder ? btn('Choose the Drive folder', 'primary wide', () => use(() => folder.pick())) : [btn(`Choose ${MAIN}`, 'primary wide', () => pick.click()), pick],
     h('h3', { style:'font-size:16px;margin:24px 0 6px' }, canFolder ? 'The folder is not there yet?' : 'The file is not there yet?'), h('p', { className:'soft', style:'margin-bottom:8px' }, `Make it once in ${APP}:`),
-    h('ol', { className:'soft', style:'margin:0;padding-left:22px' }, h('li', { style:'margin-bottom:6px' }, 'Settings, “Phone, browser and shared file”, Set up…, and choose a password.'),
+    h('ol', { className:'soft', style:'margin:0;padding-left:22px' }, h('li', { style:'margin-bottom:6px' }, 'Settings, “Phone, browser and shared file”, Set up…. It starts from a copy that you saved in Google Drive, or from what is in the app.'),
       !canFolder && h('li', { style:'margin-bottom:6px' }, `There too: “Save from the phone…”. Then ${PC ? 'this browser' : `this ${DEVICE}`} saves by itself, without a tap.`), h('li', null, 'Wait a minute, come back here and choose it above.')),
     h('h3', { style:'font-size:16px;margin:24px 0 6px' }, 'Or only a copy'), h('p', { className:'soft', style:'margin-bottom:12px' }, n ? `${plural(n, 'change')} ${n === 1 ? 'is' : 'are'} only ${HERE}. A copy keeps ${n === 1 ? 'it' : 'them'} safe, but you choose the place yourself each time.` : driveText() + '.'),
     btn('Save a copy now', 'wide', () => backThen(saveCopy)));

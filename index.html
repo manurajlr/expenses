@@ -303,6 +303,14 @@ const Core = (() => {
     });
     return Array.from(m.values());
   }
+  /* What other devices have saved for the app, and it has not taken over yet, goes over the shared file, and this device's own changes
+     with it: thing by thing the later one counts. files: lists of rows, own: Map -> Map of what to put over base */
+  function overlay(base, files, own) {
+    const t = new Map(base.map(r => [r.i, r.t])), out = new Map(), put = r => { t.set(r.i, r.t); out.set(r.i, r); };
+    files.forEach(rows => rows.forEach(r => { if (!(t.get(r.i) >= r.t)) put(r); }));
+    own.forEach(r => { if (!(t.get(r.i) > r.t)) put(r); });
+    return out;
+  }
   /* A change is done with when the file has it, or something later. */
   function stillPending(base, pending) {
     const t = new Map(base.map(r => [r.i, r.t])), left = new Map();
@@ -719,7 +727,7 @@ const Core = (() => {
   }
 
   return { KINDS, TYPES, ACCOUNTS, tidy, nameKey, phone10, sha256, short, inr, inrShort, toPaise, MONTHS, addDays, addMonths, niceDate, monthName, monthEnd, dayNumber,
-    parseDate, ranges, index, join, stillPending, startRows, carry, get, nameOf, signed, isExpense, isIncome, people, statement, accounts, totals, byCategory, find, holdings, summary,
+    parseDate, ranges, index, join, overlay, stillPending, startRows, carry, get, nameOf, signed, isExpense, isIncome, people, statement, accounts, totals, byCategory, find, holdings, summary,
     fdValue, rdValue, tableRows, parseReport, importReports };
 })();
 </script>
@@ -815,25 +823,27 @@ const store = {
    pending  what was changed here and is not in that file yet: id -> row
    sent     which of them were saved to Drive: id -> time of the change
    people, seen   what this device knew when the first of them was made; the app needs it to join them
+   others   what other phones and browsers have saved in Google Drive and the app has not taken over yet: file name -> { text, rows, gone }
    own      0: with the shared file. Without one (1: no password, 2: with one) file holds what the book started with,
             pending everything since, and sent what is in the last copy that was saved  */
-const S = { file:null, mine:null, own:0, count:0, person:null, k:null, base:[], owner:'', pending:new Map(), sent:{}, people:[], seen:0, last:{}, book:null, tab:'home', sub:[], touched:Date.now(), stay:false,
+const S = { others:new Map(), file:null, mine:null, own:0, count:0, person:null, k:null, base:[], owner:'', pending:new Map(), sent:{}, people:[], seen:0, last:{}, book:null, tab:'home', sub:[], touched:Date.now(), stay:false,
   f:{ people:{ q:'', show:'all', sort:'recent' }, list:{ search:'', kind:'', period:'all', from:null, to:null, sort:'new', category:'', account:'' }, chart:'' } };
 const LOCK_MS = 5 * 60000;
+const theirRows = () => [...S.others.values()].map(o => o.rows), fromOthers = () => C.overlay(S.base, theirRows(), new Map()).size;
 const unsent = () => [...S.pending.values()].filter(r => S.sent[r.i] !== r.t).length;
 
 /* What changes S and the storage runs one after the other: the folder is read in the background. */
 let line = Promise.resolve();
 const alone = fn => { const p = line.then(fn); line = p.catch(() => {}); return p; };
 async function persist(more) {
-  if (!S.pending.size) { S.people = S.base.filter(r => r.k === 'person').map(r => r.i); S.seen = S.base.reduce((n, r) => Math.max(n, r.t), 0); }
+  if (!S.pending.size) { S.people = [S.base, ...theirRows()].flat().filter(r => r.k === 'person').map(r => r.i); S.seen = S.base.reduce((n, r) => Math.max(n, r.t), 0); }
   S.sent = Object.fromEntries(Object.entries(S.sent).filter(([i, t]) => S.pending.has(i) && S.pending.get(i).t === t));
   const mine = await seal(S.k, { rows:[...S.pending.values()], people:S.people, seen:S.seen, sent:S.sent, last:S.last });
   await store.put({ file:S.file, mine, count:S.pending.size, ...more });
   S.count = S.pending.size;
   S.mine = mine;                                   // the same text is what "Save to Drive" saves
 }
-function refresh() { S.rows = C.join(S.base, S.pending); S.book = C.index(S.rows); render(); }
+function refresh() { S.rows = C.join(S.base, C.overlay(S.base, theirRows(), S.pending)); S.book = C.index(S.rows); render(); }
 const clean = r => Object.fromEntries(Object.entries(r).filter(([k, v]) => v != null && v !== '' && !(v === 0 && (k === 'archived' || k === 'closed'))));
 const gone = r => ({ i:r.i, k:r.k, x:1, ...(r.k === 'person' ? { name:r.name, phone:r.phone || '' } : {}) });
 /* Everything that is changed here goes through this: kept on the device first, then shown. */
@@ -856,16 +866,28 @@ async function change(rows, text, undo) {
    dirWay    Chrome and Edge on a computer let the page read and write in one folder that the user chooses.
    linkWay   Everywhere else, so on every phone, a small script in the user's own Google account does it (direct.py). Its
              address and key come with the shared file, so they are known once that was opened. Nothing but encrypted files
-             goes there and back. */
+             goes there and back.
+   Files of other phones and browsers are read as well (S.others), so that their entries show without the app. Only the app
+   puts them into the shared file. */
 const canFolder = PC && 'showDirectoryPicker' in window, MAIN = 'expenses.vault';
 const changesName = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `phone-changes-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${newId().slice(0, 4)}.vault.txt`; };
 const SCRIPT_URL = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]{20,200}\/exec$/;
 const goodLink = l => l && SCRIPT_URL.test(l.url) && /^[\w-]{20,80}$/.test(l.key) ? { url:l.url, key:l.key } : null;
-/* look and save -> { stamp, text } of the shared file, the text only if it is not the one that is known.
+/* look and save -> { stamp, text } of the shared file, the text only if it is not the one that is known. names: the other devices'
+   files, texts: [name, text] of those that are not known.
    late: how long a file of ours may be missing before it is saved again. Google Drive is slow to show everything. */
+const foreign = n => /^phone-changes-.*\.vault\.txt$/i.test(n) && n !== folder.mine && !folder.old.includes(n);
 const dirWay = {
   late:0, every:0,
-  async look() { const f = await (await folder.dir.getFileHandle(MAIN)).getFile(), stamp = `${f.lastModified}/${f.size}`; return stamp === folder.stamp ? { stamp } : { stamp, text:await f.text() }; },
+  async look() {
+    const f = await (await folder.dir.getFileHandle(MAIN)).getFile(), stamp = `${f.lastModified}/${f.size}`, got = { stamp, names:[], texts:[] };
+    if (stamp !== folder.stamp) got.text = await f.text();
+    for await (const [n, x] of folder.dir.entries()) if (x.kind === 'file' && foreign(n)) try {
+      if (!S.others.has(n)) { const g = await x.getFile(); if (g.size < 3e7) got.texts.push([n, await g.text()]); }
+      got.names.push(n);
+    } catch { /* just being replaced */ }
+    return got;
+  },
   async has(name) { try { await folder.dir.getFileHandle(name); return true; } catch { return false; } },
   async save(name, text, old) {
     const w = await (await folder.dir.getFileHandle(name, { create:true })).createWritable();
@@ -877,28 +899,28 @@ const dirWay = {
 const linkWay = {
   late:90000, every:59000, files:[], stop:null,
   async ask(more) {
-    const body = JSON.stringify({ key:folder.link.key, stamp:folder.stamp, ...more }), stop = this.stop = new AbortController(), timer = setTimeout(() => stop.abort(), 45000);
+    const body = JSON.stringify({ key:folder.link.key, stamp:folder.stamp, have:[...S.others.keys(), folder.mine, ...folder.old].filter(Boolean), ...more }), stop = this.stop = new AbortController(), timer = setTimeout(() => stop.abort(), 45000);
     let r;
     // As plain text: for anything else the browser would first ask Google's server, which does not answer that.
     try { r = await (await fetch(folder.link.url, { method:'POST', body, credentials:'omit', cache:'no-store', keepalive:body.length < 50000, signal:stop.signal })).json(); }
     catch { throw Object.assign(Error('Google Drive could not be reached.'), { away:true }); }
     finally { clearTimeout(timer); }
     if (r.error) throw Object.assign(Error({ key:`The connection to Google Drive is no longer valid. Set it up again in ${APP}.`, folder:`${MAIN} cannot be found in Google Drive.` }[r.error] || `Google Drive could not be used (${r.error}).`), { plain:true, wait:r.error === 'folder' });
-    this.files = r.files || []; return r;
+    this.files = r.files || []; r.names = this.files.filter(foreign); r.texts = (r.others || []).filter(([n]) => foreign(n)); return r;      // a script from before 2027-01-02 only tells the names
   },
   look() { return this.ask(); },
   async has(name) { return this.files.includes(name); },
   save(name, text, old) { return this.ask({ save:{ name, text, old } }); },
 };
 const folder = {
-  dir:null, ready:false, link:null, stamp:'', mine:'', old:[], busy:false, again:false, at:0, tried:0, problem:'', away:false, waited:false, gone:0, other:null, told:'', timer:0,
+  dir:null, ready:false, link:null, stamp:'', mine:'', old:[], busy:false, again:false, at:0, tried:0, problem:'', away:false, waited:false, gone:0, unread:0, other:null, told:'', timer:0,
   get way() { return S.own ? null : this.dir ? this.ready ? dirWay : null : this.link ? linkWay : null; },
   async pick() {
     const d = await showDirectoryPicker({ id:'expenses', mode:'readwrite' });
     let f; try { f = await d.getFileHandle(MAIN); } catch { throw Error(`There is no ${MAIN} in this folder. Choose the folder “Expense Tracker” in My Drive.${S.file ? '' : ' Or start without a file.'}`); }
     return [await (await f.getFile()).text(), d];
   },
-  async use(d) { Object.assign(this, { dir:d, ready:true, stamp:'', mine:'', old:[], problem:'', other:null }); await store.put({ dir:d, myfile:null, oldfiles:null, stamp:null }); },      // once its file is open
+  async use(d) { Object.assign(this, { dir:d, ready:true, stamp:'', mine:'', old:[], problem:'', other:null, unread:0 }); S.others = new Map(); await store.put({ dir:d, myfile:null, oldfiles:null, stamp:null, others:null }); },      // once its file is open
   async allow(ask) {                               // asking needs a click
     if (!this.dir) return false;
     const how = { mode:'readwrite' };
@@ -914,7 +936,7 @@ const folder = {
     } catch (e) { toast(fail(e)); }
   },
   /* Without the folder the link counts again, if there is one; without the link it goes by hand. */
-  async leave() { Object.assign(this, { link:this.dir ? this.link : null, dir:null, ready:false, stamp:'', mine:'', old:[], problem:'', away:false, other:null }); await store.put({ dir:null, myfile:null, oldfiles:null, stamp:null, link:this.link }).catch(() => {}); render(); this.soon(); },
+  async leave() { Object.assign(this, { link:this.dir ? this.link : null, dir:null, ready:false, stamp:'', mine:'', old:[], problem:'', away:false, other:null, unread:0 }); S.others = new Map(); await store.put({ dir:null, myfile:null, oldfiles:null, stamp:null, others:null, link:this.link }).catch(() => {}); if (S.k) refresh(); this.soon(); },
   soon() { clearTimeout(this.timer); if (this.way) this.timer = setTimeout(() => this.sync(), this.dir ? 250 : 400); },
   poll(ms) { if (this.way && (unsent() || Date.now() - this.tried >= Math.min(ms, this.way.every))) this.sync(); },
   async sync() {
@@ -927,6 +949,7 @@ const folder = {
       const got = way === linkWay && unsent() ? await this.save(way) : await way.look();
       if (S.k && this.way === way) {                  // locked meanwhile: nothing more to do
         if (got.text !== undefined) { if (got.text !== S.file) await this.news(got.text); this.stamp = got.stamp; if (way === linkWay && got.text === S.file) await store.put({ stamp:got.stamp }); }
+        if (!this.other) await this.take(got.names, got.texts);
         // Taken away without being in the shared file, by whatever accident: save it once more.
         if (!this.mine || !S.pending.size || unsent() || await way.has(this.mine)) this.gone = 0;
         else if (Date.now() - (this.gone ||= Date.now()) >= way.late) { this.gone = 0; S.sent = {}; }
@@ -950,6 +973,23 @@ const folder = {
     if (!sameKey(S.k, doc)) { this.other = text; return; }
     await enter(S.k, text);
   },
+  /* Other devices' files. One that is gone is in the shared file, or its device has saved a newer one; until that shows, which
+     Google Drive may take a while for, its rows stay. */
+  take(names, texts) {
+    return alone(async () => {
+      if (!S.k) return;
+      const was = S.others, next = new Map(names.filter(n => was.has(n)).map(n => [n, { ...was.get(n), gone:0 }]));
+      for (const [n, text] of texts) {
+        let doc; try { doc = parseDoc(text); } catch { continue; }          // not all of it is there yet: next time
+        next.set(n, { text, gone:0, rows:sameKey(S.k, doc) ? await unseal(S.k, doc).then(d => d.rows, () => []) : [] });      // another password: only the app can tell
+      }
+      const t = new Map(); for (const r of [S.base, ...[...next.values()].map(o => o.rows)].flat()) t.set(r.i, Math.max(t.get(r.i) || 0, r.t));
+      for (const [n, o] of was) if (!next.has(n) && Date.now() - (o.gone || Date.now()) < 120000 && o.rows.some(r => !(t.get(r.i) >= r.t))) next.set(n, { ...o, gone:o.gone || Date.now() });
+      S.others = next; this.unread = names.filter(n => !next.has(n)).length;
+      if (next.size === was.size && [...next.keys()].every(n => was.has(n))) return;
+      await store.put({ others:next.size ? [...next].map(([n, o]) => [n, o.text]) : null }); if (!S.pending.size) await persist(); refresh();
+    });
+  },
   async save(way) {
     const [rows, text] = await alone(() => [[...S.pending.values()], S.mine]), name = changesName();
     // The name is kept before it is used: if the answer gets lost, the next file still takes this one's place.
@@ -960,7 +1000,7 @@ const folder = {
     return got;
   },
   tell() {
-    const now = JSON.stringify([this.ready, !!this.link, this.problem, !!this.other]);
+    const now = JSON.stringify([this.ready, !!this.link, this.problem, !!this.other, this.unread]);
     if (now !== this.told) { this.told = now; if (S.k && !$('gate').children.length) render(); }
     if (S.k) { document.querySelectorAll('.status').forEach(x => { x.textContent = statusText(); }); driveAgain(); }
   },
@@ -970,7 +1010,8 @@ function statusText() {
   if (S.own) return `Kept only ${HERE}`;
   if (!folder.way) return S.file ? `File from ${moment(parseDoc(S.file).saved)}` : '';
   if (folder.problem) return unsent() ? `${plural(unsent(), 'change')} not in Google Drive yet` : `No connection. File from ${moment(parseDoc(S.file).saved)}`;
-  return unsent() ? 'Saving…' : n ? `${plural(n, 'change')} saved. ${n === 1 ? 'It waits' : 'They wait'} for the app.` : folder.at ? `Up to date, ${clock(folder.at)}` : 'Connected';
+  const more = fromOthers(), also = more ? `. Shows ${plural(more, 'change')} from ${S.others.size === 1 ? 'another device' : 'other devices'} too` : folder.unread ? `. Another device has saved changes too: open ${APP} once to see them here` : '';
+  return unsent() ? 'Saving…' : (n ? `${plural(n, 'change')} saved in Google Drive` : folder.at ? `Up to date, ${clock(folder.at)}` : 'Connected') + also;
 }
 
 /* ============================================================ opening and locking */
@@ -984,7 +1025,7 @@ function latest(onError) {
   const hand = h('div', { hidden:true, style:'margin-top:10px' }, chooser('Choose the file by hand', '', onError));
   const b = btn('Get the latest file', '', async () => { b.disabled = true; b.textContent = 'Getting it…'; onError('');
     try {
-      const got = await linkWay.ask({ stamp:'' }), typed = $('pw') && $('pw').value;
+      const got = await linkWay.ask({ stamp:'', have:undefined }), typed = $('pw') && $('pw').value;
       if (S.k) return folder.sync();                   // unlocked meanwhile
       if (got.text === S.file) gateUnlock(S.file, 'You have the latest file already.'); else await take(got.text);
       if ($('pw') && typed) $('pw').value = typed;
@@ -1026,7 +1067,8 @@ async function take(text, dir) {
 }
 const enter = (k, text, own) => alone(async () => {
   const from = parseDoc(text); let data; try { data = await unseal(k, from); } catch { throw Error('That password is not right.'); }
-  let pending = S.pending; const news = text !== S.file;
+  let pending = S.pending; const news = text !== S.file, others = new Map([...S.others].filter(([, o]) => S.k === k || o.rows.length));
+  if (!S.k && !from.own) for (const [n, text] of await store.get('others').catch(() => null) || []) try { const doc = parseDoc(text); if (sameKey(k, doc)) others.set(n, { text, rows:(await unseal(k, doc)).rows, gone:0 }); } catch { /* read again from Google Drive */ }
   if (S.own && news && !S.k) throw Error('Unlock your entries first.');             // or they would be lost
   if (!S.k && S.mine) {                              // just unlocked: bring back what was changed here
     const doc = parseDoc(S.mine), mine = sameKey(k, doc) ? await unseal(k, doc) : { rows:[] };
@@ -1036,7 +1078,7 @@ const enter = (k, text, own) => alone(async () => {
   }
   if (from.own && news && !own) S.last = { ...S.last, copied:Date.parse(from.saved) };
   S.own = !from.own ? 0 : own || (news ? 2 : S.own);
-  S.pending = C.stillPending(data.rows, pending); S.base = data.rows; S.owner = data.owner || ''; S.file = text; S.k = k;
+  S.pending = C.stillPending(data.rows, pending); S.base = data.rows; S.owner = data.owner || ''; S.file = text; S.k = k; S.others = from.own ? new Map() : others;
   if (S.own === 1) S.stay = true;                    // there is no password to ask for
   // An app from before the link does not write anything about it: then what is known stays.
   const link = S.own ? null : 'link' in data ? goodLink(data.link) : folder.link;
@@ -1060,8 +1102,8 @@ function gateUnlock(text, note, dir) {
     h('div', { style:'text-align:center;margin-top:10px' }, kept ? link('Forgot the password?', () => startOver('Without the password nobody can open these entries, and it cannot be recovered.')) : text === S.file ? !folder.dir && latest(x => { err.textContent = x; }) : link('Back', () => first ? gateOpen() : S.k ? (gateDone(), render()) : gateUnlock(S.file))));
   if (matchMedia('(pointer:fine)').matches) a.focus();
 }
-function forget() { started = 0; S.k = S.book = null; S.base = S.rows = []; S.pending = new Map(); closeAll(); $('main').replaceChildren(); $('head').replaceChildren(); $('nav').replaceChildren(); $('toast').classList.remove('on'); $('toast').replaceChildren(); if ($('ask').open) $('ask').close(); }
-const wipe = async () => { try { await store.put({ file:null, mine:null, key:null, own:null, count:0, dir:null, myfile:null, oldfiles:null, link:null, stamp:null }); } catch (e) { return toast(fail(e)); } location.reload(); };
+function forget() { started = 0; S.k = S.book = null; S.base = S.rows = []; S.pending = new Map(); S.others = new Map(); folder.unread = 0; closeAll(); $('main').replaceChildren(); $('head').replaceChildren(); $('nav').replaceChildren(); $('toast').classList.remove('on'); $('toast').replaceChildren(); if ($('ask').open) $('ask').close(); }
+const wipe = async () => { try { await store.put({ file:null, mine:null, key:null, own:null, count:0, dir:null, myfile:null, oldfiles:null, link:null, stamp:null, others:null }); } catch (e) { return toast(fail(e)); } location.reload(); };
 const startOver = why => ask('Delete everything and start over?', `${why} Everything you entered ${HERE} is deleted. Copies that you saved stay and can be opened with their password.`, 'Delete and start over', wipe);
 function lock(note) { if (S.own === 1) return; S.stay = false; store.put({ key:null }).catch(() => {}); forget(); gateUnlock(S.file, note); }
 /* One open page at a time: two would overwrite what the other one keeps. */
@@ -1249,6 +1291,8 @@ function banner() {
   if (S.own) return n >= 25 ? box(`${n} changes are only ${HERE}`, 'Save a copy', saveCopy) : null;
   if (folder.other) return box('The password of the shared file was changed.', 'Enter it', () => gateUnlock(folder.other));
   if (folder.dir && !folder.ready) return box('The browser needs your OK to use the Drive folder again.', 'Connect', () => folder.connect());
+  if (folder.way === linkWay && canFolder && folder.unread && !folder.problem) return box('Your phone or another browser has saved changes that do not show here yet.', 'Connect the Drive folder', async () => {
+    try { await take(...await folder.pick()); } catch (e) { if (!e || e.name !== 'AbortError') toast(fail(e)); } });
   if (folder.way) return !folder.problem || (folder.away && !n) ? null : box(folder.away ? `${n === 1 ? '1 change is' : `${n} changes are`} only ${HERE} for now. ${folder.problem}` : folder.problem, 'Try again', () => folder.connect());
   return n >= 25 ? box(`${n} changes are only ${HERE}`, 'Save to Drive', toDrive) : null;       // fewer: the red cloud says it
 }
@@ -1380,6 +1424,7 @@ const SUBS = {
         btn(folder.ready ? 'Check now' : 'Connect', folder.ready ? 'wide' : 'primary wide', () => folder.connect()), gap(), btn('Stop using the folder', 'wide', () => folder.leave())]
       : folder.link ? [h('p', { className:'soft', style:'margin-bottom:12px' }, `Connected with Google Drive. What you add is saved there by itself, and new entries arrive while this page is open. ${APP[0].toUpperCase() + APP.slice(1)} adds yours to the shared file while it is open.`),
         h('p', { className:'status', style:'margin-bottom:12px;font-weight:600' }, statusText()), err, btn('Check now', 'wide', () => folder.connect()),
+        canFolder && [h('p', { className:'soft', style:'margin:16px 0 12px' }, 'This browser can also use the Drive folder directly. That is faster, and entries from your phone show here even while the app is closed.'), folderBtn('Connect the folder', 'wide', bad)],
         folder.problem && [h('p', { className:'soft', style:'margin:16px 0 12px' }, `${folder.problem} Until it works again, you can do it by hand.`), byHand, gap(), btn('Stop trying, do it by hand', 'wide', () => folder.leave())]]
       : [h('p', { className:'soft', style:'margin-bottom:12px' }, `You have the file from ${moment(doc.saved)}.`), err,
         canFolder && [h('p', { className:'soft', style:'margin-bottom:12px' }, 'This browser can use the Drive folder directly. Then nothing has to be chosen or saved by hand.'), folderBtn('Connect the folder', 'primary wide', bad), gap()], byHand];
